@@ -14,6 +14,7 @@ export default function SuburbAlertConfirmationEmail({
   suburbName,
   daysLabel,
   hubUrl,
+  ctaLabel,
 }) {
   return (
     <EmailShell preview={`You're on the ${suburbName} room list`}>
@@ -42,7 +43,7 @@ export default function SuburbAlertConfirmationEmail({
       {hubUrl ? (
         <Section style={buttonWrap}>
           <Button href={hubUrl} style={button}>
-            View {suburbName} rooms
+            {ctaLabel || `View ${suburbName} rooms`}
           </Button>
         </Section>
       ) : null}

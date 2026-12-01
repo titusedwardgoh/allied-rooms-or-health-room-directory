@@ -41,6 +41,8 @@ export default function AddressAutocomplete({
   onResolvedRef.current = onResolved;
   const sessionTokenRef = useRef(null);
   const pickedRef = useRef(String(value ?? "").trim());
+  const typedRef = useRef(false);
+  const lastTypedValueRef = useRef(null);
   const hasKey = Boolean(googleMapsApiKey());
   const isSuburb = variant === "suburb";
   const [suggestions, setSuggestions] = useState([]);
@@ -80,6 +82,15 @@ export default function AddressAutocomplete({
   useEffect(() => {
     if (!hasKey || !isSuburb) return undefined;
     const query = String(value ?? "").trim();
+    const fromTyping =
+      typedRef.current && lastTypedValueRef.current === String(value ?? "");
+    if (!fromTyping) {
+      typedRef.current = false;
+      pickedRef.current = query;
+      setSuggestions([]);
+      setOpen(false);
+      return undefined;
+    }
     if (query.length < 2 || query === pickedRef.current) {
       setSuggestions([]);
       setOpen(false);
@@ -177,7 +188,11 @@ export default function AddressAutocomplete({
       aria-expanded={isSuburb ? open : undefined}
       aria-controls={isSuburb && id ? `${id}-suggestions` : undefined}
       autoComplete="off"
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => {
+        typedRef.current = true;
+        lastTypedValueRef.current = event.target.value;
+        onChange(event.target.value);
+      }}
       onFocus={(event) => {
         if (isSuburb && suggestions.length) setOpen(true);
         onFocus?.(event);

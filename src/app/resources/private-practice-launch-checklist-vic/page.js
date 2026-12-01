@@ -1,7 +1,18 @@
 import Link from "next/link";
 import { FadeIn, FadeInOnView, Stagger, StaggerItem } from "@/components/FadeIn";
 import FaqAccordion from "@/components/FaqAccordion";
+import { hrefForSuburb } from "@/lib/locations";
 import { SITE_URL } from "@/lib/site";
+
+const CHECKLIST_HUBS = [
+  { name: "Camberwell", label: "Camberwell Rooms" },
+  { name: "South Yarra", label: "South Yarra Rooms" },
+  { name: "Richmond", label: "Richmond Rooms" },
+  { name: "Frankston", label: "Frankston Rooms" },
+];
+
+const hubLinkClass =
+  "font-semibold text-teal-950 underline underline-offset-2 hover:text-teal-900";
 
 const PAGE_PATH = "/resources/private-practice-launch-checklist-vic";
 const DATE_PUBLISHED = "2026-11-20T08:00:00+11:00";
@@ -113,8 +124,15 @@ const PHASES = [
       },
       {
         label: "Book without commission",
-        detail:
-          "List or inquire on AlliedRooms — day rates up front, inquiries go to the host, no booking cut.",
+        detail: (
+          <>
+            Explore sessional listings across Melbourne hubs like{" "}
+            <Link href={hrefForSuburb("Camberwell")} className={hubLinkClass}>Camberwell</Link>,{" "}
+            <Link href={hrefForSuburb("South Yarra")} className={hubLinkClass}>South Yarra</Link>, and{" "}
+            <Link href={hrefForSuburb("Richmond")} className={hubLinkClass}>Richmond</Link>
+            {" — day rates up front, direct host inquiries, zero booking commissions."}
+          </>
+        ),
       },
     ],
   },
@@ -297,6 +315,23 @@ export default function PrivatePracticeLaunchChecklistPage() {
               Browse Melbourne Sessional Rooms
             </Link>
           </aside>
+          <nav
+            aria-label="Popular sessional hubs"
+            className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-stone-600"
+          >
+            <span className="text-stone-400">Popular Sessional Hubs:</span>
+            {CHECKLIST_HUBS.map((hub, index) => (
+              <span key={hub.name} className="contents">
+                {index > 0 ? <span>•</span> : null}
+                <Link
+                  className="underline underline-offset-2 hover:text-teal-900"
+                  href={hrefForSuburb(hub.name)}
+                >
+                  {hub.label}
+                </Link>
+              </span>
+            ))}
+          </nav>
         </FadeInOnView>
 
         <p className="mx-auto mt-8 max-w-3xl rounded-xl border border-stone-200 bg-stone-100/70 p-4 text-center text-xs leading-relaxed text-stone-500">

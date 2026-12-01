@@ -8,7 +8,7 @@ import { notifyAdmin } from "@/lib/adminNotify";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { upsertRoomAlert } from "@/lib/db/alerts";
 import { DAY_LABEL, orderedDays } from "@/lib/format";
-import { getLocationHub } from "@/lib/locations";
+import { roomAlertPlace } from "@/lib/locations";
 import { MAIL_FROM, SITE_URL } from "@/lib/site";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { isEmail } from "@/lib/validate";
@@ -21,20 +21,22 @@ function daysLabel(days) {
   return days.map((day) => DAY_LABEL[day] || day).join(", ");
 }
 
-async function sendSuburbAlertConfirmation({ email, hub, days }) {
+async function sendSuburbAlertConfirmation({ email, place, days, browseAll }) {
   if (!process.env.RESEND_API_KEY) {
     console.error("captureRoomAlert: RESEND_API_KEY is not set");
     return false;
   }
 
-  const hubUrl = `${SITE_URL}/locations/${hub.slug}`;
   const preferredDays = daysLabel(days);
+  const toDirectory = browseAll || !String(place.url || "").includes("/locations/");
+  const ctaUrl = toDirectory ? `${SITE_URL}/rooms` : place.url;
+  const ctaLabel = toDirectory ? "View all rooms" : `View ${place.name} rooms`;
   const text = [
-    `You're on the AlliedRooms list for sessional rooms in ${hub.name}.`,
+    `You're on the AlliedRooms list for sessional rooms in ${place.name}.`,
     "",
     `Preferred days: ${preferredDays}`,
     "",
-    `View rooms: ${hubUrl}`,
+    `${ctaLabel}: ${ctaUrl}`,
     "",
     "This email confirms we have your address on file. Reply if you want to be removed.",
     "",
@@ -44,16 +46,17 @@ async function sendSuburbAlertConfirmation({ email, hub, days }) {
   try {
     const html = await render(
       createElement(SuburbAlertConfirmationEmail, {
-        suburbName: hub.name,
+        suburbName: place.name,
         daysLabel: preferredDays,
-        hubUrl,
+        hubUrl: ctaUrl,
+        ctaLabel,
       }),
     );
     const { error } = await resend.emails.send({
       from: MAIL_FROM,
       to: [email],
       replyTo: CONTACT_EMAIL,
-      subject: `You're on the ${hub.name} room list`,
+      subject: `You're on the ${place.name} room list`,
       text,
       html,
     });
@@ -84,10 +87,11 @@ export async function captureRoomAlert(formData) {
       return { ok: false, error: "Please enter a valid email address." };
     }
 
-    const hub = getLocationHub(formData.get("suburb"));
-    if (!hub) {
+    const place = roomAlertPlace(formData.get("suburb"));
+    if (!place) {
       return { ok: false, error: "Invalid location selected." };
     }
+    const browseAll = String(formData.get("cta") ?? "") === "all-rooms";
 
     const days = orderedDays(
       formData.getAll("days").filter((day) => VALID_DAYS.has(String(day))),
@@ -104,7 +108,7 @@ export async function captureRoomAlert(formData) {
 
     const { error } = await upsertRoomAlert(admin, {
       email,
-      suburb: hub.slug,
+      suburb: place.slug,
       days,
     });
 
@@ -118,20 +122,21 @@ export async function captureRoomAlert(formData) {
 
     const emailed = await sendSuburbAlertConfirmation({
       email,
-      hub,
+      place,
       days,
+      browseAll,
     });
 
     await notifyAdmin({
-      subject: `[AlliedRooms] Room alert — ${hub.name}`,
+      subject: `[AlliedRooms] Room alert — ${place.name}`,
       lines: [
         "Someone joined a suburb room list.",
         "",
-        `Suburb: ${hub.name}`,
+        `Suburb: ${place.name}`,
         `Email: ${email}`,
         `Preferred days: ${daysLabel(days)}`,
         "",
-        `${SITE_URL}/locations/${hub.slug}`,
+        place.url,
       ],
     });
 

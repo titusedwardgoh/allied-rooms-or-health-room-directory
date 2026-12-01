@@ -673,19 +673,33 @@ export default function HostListingForm({ embedded = false }) {
   return (
     <>
       {embedded ? null : (
-        <FadeIn className="mx-auto max-w-2xl text-center">
-          <span className="text-xs font-bold uppercase tracking-wider text-stone-400">
-            For clinic hosts
-          </span>
-          <h1 className="mt-2 font-sans text-4xl font-black tracking-tight text-stone-900 sm:text-5xl">
-            {editSlug ? "Edit listing" : "List a Room"}
-          </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-stone-600">
-            {editSlug
-              ? "Update the details, then save to return to your private preview."
-              : "Three short steps. You’ll get a private preview link before it appears in search."}
-          </p>
-        </FadeIn>
+        <div className="mx-auto max-w-4xl text-center">
+          <FadeIn>
+            <span className="inline-block rounded-full bg-stone-200/60 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-stone-700">
+              For clinic hosts
+            </span>
+          </FadeIn>
+          <FadeIn delay={0.08}>
+            <h1 className="mt-6 font-sans text-4xl font-black tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.1]">
+              {editSlug ? (
+                <>
+                  Edit <span className="text-teal-900">listing</span>
+                </>
+              ) : (
+                <>
+                  List a <span className="text-teal-900">Room</span>
+                </>
+              )}
+            </h1>
+          </FadeIn>
+          <FadeIn delay={0.16}>
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
+              {editSlug
+                ? "Update the details, then save to return to your private preview."
+                : "Three short steps. You’ll get a private preview link before it appears in search."}
+            </p>
+          </FadeIn>
+        </div>
       )}
 
       <FadeIn delay={embedded ? 0 : 0.1} className="mx-auto mt-10 max-w-3xl">

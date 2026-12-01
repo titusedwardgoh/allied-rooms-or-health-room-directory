@@ -2,7 +2,9 @@ import Link from "next/link";
 import PulseDots from "@/components/PulseDots";
 import RoomCard from "@/components/RoomCard";
 import RoomSortSelect from "@/components/RoomSortSelect";
+import RoomsSuburbAlert from "@/components/RoomsSuburbAlert";
 import { getDirectoryRooms } from "@/lib/db/rooms";
+import { roomAlertPlace } from "@/lib/locations";
 import { sortPublishedRooms } from "@/lib/roomsSort";
 
 const GRID_CLASS =
@@ -57,6 +59,13 @@ export default async function RoomsResults({
     await getDirectoryRooms({ suburb, type, days, max }),
     sort,
   );
+  const place = suburb.trim() ? roomAlertPlace(suburb) : null;
+  const otherFilters = Boolean(type || days.length || max);
+  const suburbHasNoRooms =
+    Boolean(place) &&
+    rooms.length === 0 &&
+    (!otherFilters ||
+      (await getDirectoryRooms({ suburb: place.name })).length === 0);
 
   return (
     <>
@@ -72,17 +81,21 @@ export default async function RoomsResults({
       </div>
 
       {rooms.length === 0 ? (
-        <div className="rooms-in rounded-2xl border border-stone-200 bg-white p-10 text-center">
-          <p className="text-stone-700">No rooms match these filters.</p>
-          {hasFilters ? (
-            <Link
-              href={clearHref}
-              className="mt-3 inline-block text-sm font-bold text-teal-950 hover:underline"
-            >
-              Clear filters
-            </Link>
-          ) : null}
-        </div>
+        suburbHasNoRooms && place ? (
+          <RoomsSuburbAlert name={place.name} slug={place.slug} />
+        ) : (
+          <div className="rooms-in rounded-2xl border border-stone-200 bg-white p-10 text-center">
+            <p className="text-stone-700">No rooms match these filters.</p>
+            {hasFilters ? (
+              <Link
+                href={clearHref}
+                className="mt-3 inline-block text-sm font-bold text-teal-950 hover:underline"
+              >
+                Clear filters
+              </Link>
+            ) : null}
+          </div>
+        )
       ) : (
         <div className={GRID_CLASS}>
           {rooms.map((room, i) => (

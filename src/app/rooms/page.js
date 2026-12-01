@@ -1,15 +1,53 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import MarkListingOrigin from "@/components/MarkListingOrigin";
 import SearchBar from "@/components/SearchBar";
 import { FadeIn } from "@/components/FadeIn";
 import { parseRoomSort } from "@/lib/roomsSort";
 import RoomsResults, { RoomsResultsFallback } from "./RoomsResults";
 
-export const metadata = {
-  title: "Find a Room",
+const DIRECTORY_SUBURBS = [
+  "Camberwell",
+  "South Yarra",
+  "Richmond",
+  "Hawthorn",
+  "Frankston",
+];
+
+const MELBOURNE_META = {
+  title: "Sessional Allied Health & Psychology Rooms for Rent in Melbourne",
   description:
-    "Browse sessional allied health consulting rooms across Melbourne by suburb, day, and daily rate.",
+    "Browse transparent daily rates for sessional consulting rooms across Melbourne CBD, Camberwell, South Yarra, Richmond, Hawthorn, and Frankston.",
 };
+
+function formatSuburbName(suburb) {
+  const trimmed = String(suburb || "")
+    .trim()
+    .replace(/-/g, " ");
+  if (!trimmed) return "";
+  const match = DIRECTORY_SUBURBS.find(
+    (name) => name.toLowerCase() === trimmed.toLowerCase(),
+  );
+  if (match) return match;
+  return trimmed
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+export async function generateMetadata({ searchParams }) {
+  const params = await searchParams;
+  const suburb = formatSuburbName(params.suburb);
+
+  if (suburb) {
+    return {
+      title: `Sessional Consulting & Psychology Rooms for Rent in ${suburb}`,
+      description: `Browse transparent daily rates for sessional allied health and therapy rooms in ${suburb}, VIC. Book directly with host practices.`,
+    };
+  }
+
+  return MELBOURNE_META;
+}
 
 function toDayArray(day) {
   if (!day) return [];
@@ -48,18 +86,52 @@ export default async function RoomsPage({ searchParams }) {
           </FadeIn>
           <FadeIn delay={0.08}>
             <h1 className="mt-6 font-sans text-4xl font-black tracking-tight text-stone-900 sm:text-5xl sm:leading-[1.1]">
-              Find a <span className="text-teal-900">Room</span>
+              Sessional Allied Health & Psychology Rooms for Rent in{" "}
+              <span className="text-teal-900">Melbourne</span>
             </h1>
           </FadeIn>
           <FadeIn delay={0.16}>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
-              Browse sessional allied health rooms across Melbourne by suburb,
-              day, and daily rate.
+              Browse transparent daily rates for sessional consulting rooms
+              across Melbourne CBD, Camberwell, South Yarra, Richmond, Hawthorn,
+              and Frankston.
             </p>
+          </FadeIn>
+          <FadeIn delay={0.2}>
+            <nav
+              aria-label="Popular Melbourne hubs"
+              className="mt-6 flex flex-wrap items-center justify-center gap-2"
+            >
+              {DIRECTORY_SUBURBS.map((name) => {
+                const active =
+                  suburb.trim().toLowerCase() === name.toLowerCase();
+                return (
+                  <Link
+                    key={name}
+                    href={
+                      active
+                        ? clearHref
+                        : `/rooms?suburb=${encodeURIComponent(name)}`
+                    }
+                    aria-current={active ? "true" : undefined}
+                    aria-label={
+                      active ? `Clear ${name} suburb filter` : undefined
+                    }
+                    className={`inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-semibold transition duration-200 ${
+                      active
+                        ? "z-10 scale-[1.04] border-teal-900 bg-teal-900 text-white shadow-md shadow-teal-900/25 hover:bg-teal-950"
+                        : "border-stone-200 bg-stone-50 text-stone-800 shadow-2xs hover:border-teal-900/20 hover:bg-white hover:text-teal-950 hover:shadow-sm"
+                    }`}
+                  >
+                    {name}
+                  </Link>
+                );
+              })}
+            </nav>
           </FadeIn>
         </div>
 
-        <FadeIn delay={0.1} className="mt-12">
+        <FadeIn delay={0.28} className="mt-12">
           <SearchBar
             suburb={suburb}
             roomType={type}

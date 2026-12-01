@@ -216,6 +216,40 @@ export function slugFromSuburbName(name) {
     .replace(/\s+/g, "-");
 }
 
+export function displaySuburbName(suburb) {
+  const slug = slugFromSuburbName(suburb);
+  const hub = getLocationHub(slug);
+  if (hub) return hub.name;
+  const trimmed = String(suburb || "")
+    .trim()
+    .replace(/-/g, " ");
+  if (!trimmed) return "";
+  return trimmed
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+}
+
+export function roomAlertPlace(suburb) {
+  const slug = slugFromSuburbName(suburb);
+  if (!slug) return null;
+  const hub = getLocationHub(slug);
+  if (hub) {
+    return {
+      slug: hub.slug,
+      name: hub.name,
+      url: `${SITE_URL}/locations/${hub.slug}`,
+    };
+  }
+  const name = displaySuburbName(suburb);
+  if (!name) return null;
+  return {
+    slug,
+    name,
+    url: `${SITE_URL}/rooms`,
+  };
+}
+
 export function getLocationHub(slug) {
   const key = String(slug || "")
     .trim()

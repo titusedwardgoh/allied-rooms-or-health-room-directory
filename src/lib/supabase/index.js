@@ -41,6 +41,14 @@ export function isSupabaseConfigured() {
   return isSupabaseUrl(supabaseUrl()) && looksLikeKey(publishableKey());
 }
 
+/** URL + anon key for cookie-based auth clients (`@supabase/ssr`). */
+export function getSupabasePublicEnv() {
+  const url = supabaseUrl();
+  const key = publishableKey();
+  if (!isSupabaseUrl(url) || !looksLikeKey(key)) return null;
+  return { url, key };
+}
+
 export function createSupabaseClient() {
   const url = supabaseUrl();
   const key = publishableKey();

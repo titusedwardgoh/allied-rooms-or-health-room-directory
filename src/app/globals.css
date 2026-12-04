@@ -51,6 +51,19 @@ body {
   animation: rooms-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.admin-suite a,
+.admin-suite button,
+.admin-suite select,
+.admin-suite summary,
+.admin-suite [role="button"] {
+  cursor: pointer;
+}
+
+.admin-suite button:disabled,
+.admin-suite select:disabled {
+  cursor: not-allowed;
+}
+
 .pac-container {
   z-index: 80;
   margin-top: 4px;

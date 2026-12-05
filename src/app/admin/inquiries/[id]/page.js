@@ -55,7 +55,7 @@ export default async function AdminInquiryPage({ params }) {
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
-        href="/admin"
+        href="/admin?tab=inquiries"
         className="text-sm font-semibold text-[#0f4c45] underline-offset-2 hover:underline"
       >
         ← Back to admin

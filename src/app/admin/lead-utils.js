@@ -50,6 +50,14 @@ export function leadCategory(lead) {
   };
 }
 
+function suburbFromSlug(suburbBySlug, slug) {
+  if (!suburbBySlug || !slug) return "";
+  if (typeof suburbBySlug.get === "function") {
+    return suburbBySlug.get(slug) || "";
+  }
+  return suburbBySlug[slug] || "";
+}
+
 export function leadTargetLabel(lead, suburbBySlug) {
   if (lead.kind === "alert") {
     const name = displaySuburbName(lead.suburb);
@@ -58,7 +66,7 @@ export function leadTargetLabel(lead, suburbBySlug) {
   }
   const room = listingTitle(lead.room_title) || lead.room_slug;
   const suburbName = displaySuburbName(
-    suburbBySlug?.get(lead.room_slug) || "",
+    suburbFromSlug(suburbBySlug, lead.room_slug),
   );
   if (room && suburbName) return `${room} · ${suburbName}`;
   return room || suburbName || "—";
@@ -86,28 +94,32 @@ export const LEAD_SORTS = [
 
 const CATEGORY_IDS = new Set(LEAD_CATEGORY_FILTERS.map((item) => item.id));
 const SORT_IDS = new Set(LEAD_SORTS.map((item) => item.id));
+export const ADMIN_TABS = ["overview", "inquiries", "rooms", "outreach"];
 
 export function parseLeadFilters(searchParams) {
   const category = String(searchParams?.category || "all");
   const sort = String(searchParams?.sort || "newest");
   const q = String(searchParams?.q || "").trim();
+  const tab = String(searchParams?.tab || "overview");
   return {
     category: CATEGORY_IDS.has(category) ? category : "all",
     sort: SORT_IDS.has(sort) ? sort : "newest",
     q,
+    tab: ADMIN_TABS.includes(tab) ? tab : "overview",
   };
 }
 
 export function adminLeadsHref(filters, extra = {}) {
   const next = { ...filters, ...extra };
   const params = new URLSearchParams();
+  if (next.tab && next.tab !== "overview") params.set("tab", next.tab);
   if (next.category && next.category !== "all") {
     params.set("category", next.category);
   }
   if (next.sort && next.sort !== "newest") params.set("sort", next.sort);
   if (next.q) params.set("q", String(next.q).trim());
   const query = params.toString();
-  return query ? `/admin?${query}#inquiries` : "/admin#inquiries";
+  return query ? `/admin?${query}` : "/admin";
 }
 
 function leadNameKey(lead) {

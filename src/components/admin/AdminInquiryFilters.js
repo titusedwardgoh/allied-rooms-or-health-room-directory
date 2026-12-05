@@ -27,29 +27,22 @@ export default function AdminInquiryFilters({ filters }) {
     const trimmed = query.trim();
     if (trimmed === filters.q) return undefined;
     const timer = setTimeout(() => {
-      router.replace(
-        adminLeadsHref(
-          {
-            category: filters.category,
-            sort: filters.sort,
-            q: trimmed,
-          },
-        ),
-        { scroll: false },
-      );
+      router.replace(adminLeadsHref(filters, { q: trimmed, tab: "inquiries" }), {
+        scroll: false,
+      });
     }, 280);
     return () => clearTimeout(timer);
   }, [query, filters.q, filters.category, filters.sort, router]);
 
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {LEAD_CATEGORY_FILTERS.map((item) => {
           const active = filters.category === item.id;
           return (
             <Link
               key={item.id}
-              href={adminLeadsHref(filters, { category: item.id })}
+              href={adminLeadsHref(filters, { category: item.id, tab: "inquiries" })}
               scroll={false}
               className={`inline-flex cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                 active
@@ -78,7 +71,10 @@ export default function AdminInquiryFilters({ filters }) {
             value={filters.sort}
             onChange={(event) =>
               router.replace(
-                adminLeadsHref(filters, { sort: event.target.value }),
+                adminLeadsHref(filters, {
+                  sort: event.target.value,
+                  tab: "inquiries",
+                }),
                 { scroll: false },
               )
             }

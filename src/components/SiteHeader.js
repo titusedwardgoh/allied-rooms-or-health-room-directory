@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useListingFlow } from "@/components/ListingFlow";
 
@@ -14,11 +14,30 @@ const PAGE_LINKS = [
   { href: "/contact", label: "Contact" },
 ];
 
+const RESOURCE_LINKS = [
+  {
+    href: "/tools/sessional-room-calculator",
+    label: "Sessional Room Budget Calculator",
+  },
+  {
+    href: "/tools/sublease-revenue-calculator",
+    label: "Sublease Revenue Calculator",
+  },
+  {
+    href: "/resources/private-practice-launch-checklist-vic",
+    label: "Private Practice Launch Checklist (VIC)",
+  },
+];
+
 const MENU_LINKS = [
   { href: "/rooms", label: "Find a Room" },
   { href: "/list-a-room", label: "List a Room" },
   ...PAGE_LINKS,
 ];
+
+function resourceActive(pathname) {
+  return RESOURCE_LINKS.some((link) => pathname === link.href);
+}
 
 function pageLinkClass(active) {
   return `rounded-full px-[0.825rem] py-[0.4125rem] text-[0.9625rem] font-semibold transition ${
@@ -36,6 +55,8 @@ export default function SiteHeader() {
     (/^\/rooms\/[^/]+$/.test(pathname) && draftPreview);
   const [entered, setEntered] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+  const resourcesRef = useRef(null);
 
   useEffect(() => {
     let inner = 0;
@@ -50,13 +71,35 @@ export default function SiteHeader() {
 
   useEffect(() => {
     setMenuOpen(false);
+    setResourcesOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!resourcesOpen) return undefined;
+    function onPointerDown(event) {
+      if (!resourcesRef.current?.contains(event.target)) {
+        setResourcesOpen(false);
+      }
+    }
+    function onKeyDown(event) {
+      if (event.key === "Escape") setResourcesOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [resourcesOpen]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
 
     function onKeyDown(event) {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        setResourcesOpen(false);
+      }
     }
     function onResize() {
       if (window.matchMedia("(min-width: 640px)").matches) setMenuOpen(false);
@@ -78,9 +121,13 @@ export default function SiteHeader() {
         initial={{ opacity: 0, y: -12 }}
         animate={entered ? { opacity: 1, y: 0 } : { opacity: 0, y: -12 }}
         transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className="sticky top-0 z-50 border-b border-stone-200/80 bg-stone-50/80 backdrop-blur-md"
+        className="sticky top-0 z-50"
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6 sm:h-[4.8rem] sm:px-8 2xl:max-w-page min-[1720px]:!max-w-[106rem]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 border-b border-stone-200/80 bg-stone-50/80 backdrop-blur-md"
+        />
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-6 sm:h-[4.8rem] sm:px-8 2xl:max-w-page min-[1720px]:!max-w-[106rem]">
           <div className="flex min-w-0 items-center gap-5 sm:gap-7">
             <Logo
               priority
@@ -89,8 +136,8 @@ export default function SiteHeader() {
               linkClassName="sm:gap-3"
             />
             {listingFlow ? null : (
-              <nav className="hidden items-center gap-5 sm:flex" aria-label="About, FAQ and contact">
-                {PAGE_LINKS.map((link) => (
+              <nav className="hidden items-center gap-2 sm:flex lg:gap-5" aria-label="About, FAQ, resources and contact">
+                {PAGE_LINKS.slice(0, 2).map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
@@ -99,6 +146,57 @@ export default function SiteHeader() {
                     {link.label}
                   </Link>
                 ))}
+                <div ref={resourcesRef} className="group relative">
+                  <button
+                    type="button"
+                    aria-expanded={resourcesOpen}
+                    aria-haspopup="menu"
+                    onClick={() => setResourcesOpen((open) => !open)}
+                    className={`${pageLinkClass(
+                      resourceActive(pathname) || resourcesOpen,
+                    )} inline-flex cursor-pointer items-center gap-1 group-hover:bg-stone-100 group-hover:text-stone-900`}
+                  >
+                    Resources
+                    <ChevronDown
+                      className={`size-3.5 transition group-hover:rotate-180 ${resourcesOpen ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div
+                    className={`absolute top-full left-0 z-[60] pt-2 ${
+                      resourcesOpen ? "block" : "hidden group-hover:block"
+                    }`}
+                  >
+                    <div
+                      role="menu"
+                      className="min-w-[17.5rem] rounded-xl border border-stone-200 bg-white p-2 shadow-lg"
+                    >
+                      {RESOURCE_LINKS.map((link) => {
+                        const active = pathname === link.href;
+                        return (
+                          <Link
+                            key={link.href}
+                            href={link.href}
+                            role="menuitem"
+                            className={`block whitespace-nowrap rounded-lg px-3 py-3.5 text-sm font-semibold transition ${
+                              active
+                                ? "bg-stone-100 text-teal-950"
+                                : "text-stone-700 hover:bg-stone-50 hover:text-teal-900"
+                            }`}
+                          >
+                            {link.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  href="/contact"
+                  className={pageLinkClass(pathname === "/contact")}
+                >
+                  Contact
+                </Link>
               </nav>
             )}
           </div>
@@ -133,7 +231,7 @@ export default function SiteHeader() {
               </Link>
               <button
                 type="button"
-                className="inline-flex size-9 items-center justify-center sm:hidden"
+                className="inline-flex size-9 cursor-pointer items-center justify-center sm:hidden"
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
@@ -190,7 +288,30 @@ export default function SiteHeader() {
                           className={`block border-b border-stone-200 px-6 py-4 text-base font-semibold transition ${
                             active
                               ? "bg-stone-200/70 text-stone-900"
-                              : "text-stone-800 hover:bg-stone-100"
+                              : "text-stone-800 hover:bg-stone-100 hover:text-teal-900"
+                          }`}
+                        >
+                          {link.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="px-6 pt-5 pb-1 text-xs font-bold uppercase tracking-wider text-stone-400">
+                  Resources
+                </p>
+                <ul>
+                  {RESOURCE_LINKS.map((link) => {
+                    const active = pathname === link.href;
+                    return (
+                      <li key={link.href}>
+                        <Link
+                          href={link.href}
+                          onClick={() => setMenuOpen(false)}
+                          className={`block border-b border-stone-200 px-6 py-3.5 text-[0.95rem] font-semibold leading-snug transition ${
+                            active
+                              ? "bg-stone-200/70 text-stone-900"
+                              : "text-stone-800 hover:bg-stone-100 hover:text-teal-900"
                           }`}
                         >
                           {link.label}

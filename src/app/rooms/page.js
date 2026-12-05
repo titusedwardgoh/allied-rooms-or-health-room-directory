@@ -4,9 +4,12 @@ import MarkListingOrigin from "@/components/MarkListingOrigin";
 import SearchBar from "@/components/SearchBar";
 import { FadeIn } from "@/components/FadeIn";
 import { parseRoomSort } from "@/lib/roomsSort";
+import { getSuburbStats } from "@/lib/db/rooms";
+import { SUBURB_HUBS } from "@/lib/hubs";
 import RoomsResults, { RoomsResultsFallback } from "./RoomsResults";
 
-const DIRECTORY_SUBURBS = [
+const KNOWN_SUBURBS = [...Object.keys(SUBURB_HUBS), "Frankston"];
+const FALLBACK_PILLS = [
   "Camberwell",
   "South Yarra",
   "Richmond",
@@ -25,7 +28,7 @@ function formatSuburbName(suburb) {
     .trim()
     .replace(/-/g, " ");
   if (!trimmed) return "";
-  const match = DIRECTORY_SUBURBS.find(
+  const match = KNOWN_SUBURBS.find(
     (name) => name.toLowerCase() === trimmed.toLowerCase(),
   );
   if (match) return match;
@@ -71,6 +74,10 @@ export default async function RoomsPage({ searchParams }) {
   const hasFilters = Boolean(suburb || type || days.length || max);
   const clearHref = roomsClearHref(sort);
   const resultsKey = [suburb, type, days.join(","), max, sort].join("|");
+  const stats = await getSuburbStats();
+  const pillSuburbs = (
+    stats?.length ? stats.map((item) => item.suburb) : FALLBACK_PILLS
+  ).slice(0, 5);
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -92,9 +99,9 @@ export default async function RoomsPage({ searchParams }) {
           </FadeIn>
           <FadeIn delay={0.16}>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
-              Browse transparent daily rates for sessional consulting rooms
-              across Melbourne CBD, Camberwell, South Yarra, Richmond, Hawthorn,
-              and Frankston.
+              Find and book sessional consulting suites across Greater
+              Melbourne with transparent daily rates, direct host inquiries,
+              and zero booking fees.
             </p>
           </FadeIn>
           <FadeIn delay={0.2}>
@@ -102,7 +109,7 @@ export default async function RoomsPage({ searchParams }) {
               aria-label="Popular Melbourne hubs"
               className="mt-6 flex flex-wrap items-center justify-center gap-2"
             >
-              {DIRECTORY_SUBURBS.map((name) => {
+              {pillSuburbs.map((name) => {
                 const active =
                   suburb.trim().toLowerCase() === name.toLowerCase();
                 return (

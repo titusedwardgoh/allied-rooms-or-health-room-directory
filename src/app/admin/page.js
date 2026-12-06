@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import {
   applyLeadFilters,
+  leadCategory,
   parseLeadFilters,
 } from "@/app/admin/lead-utils";
 import AdminDashboardShell from "@/components/admin/AdminDashboardShell";
@@ -32,7 +33,7 @@ export default async function AdminPage({ searchParams }) {
   const admin = createSupabaseAdminClient();
   let rooms = [];
   let inquiryCount = 0;
-  let alertCount = 0;
+  let alertTotalCount = 0;
   let inquiries = [];
   let alerts = [];
   let outreach = [];
@@ -69,7 +70,7 @@ export default async function AdminPage({ searchParams }) {
         admin
           .from("clinic_outreach")
           .select(
-            "id, clinic_name, email, suburb, responded, contacted_at, created_at",
+            "id, clinic_name, email, suburb, responded, email_sent, contacted_at, created_at",
           )
           .order("contacted_at", { ascending: false })
           .limit(500),
@@ -89,7 +90,7 @@ export default async function AdminPage({ searchParams }) {
     rooms = roomsRes.data || [];
     inquiryCount = inquiryCountRes.count || 0;
     inquiries = inquiriesRes.data || [];
-    alertCount = alertCountRes.count || 0;
+    alertTotalCount = alertCountRes.count || 0;
     alerts = alertsRes.data || [];
     outreach = outreachRes.data || [];
   }
@@ -102,7 +103,7 @@ export default async function AdminPage({ searchParams }) {
       .map((room) => String(room.suburb || "").trim().toLowerCase())
       .filter(Boolean),
   ).size;
-  const totalLeads = inquiryCount + alertCount;
+  const totalLeads = inquiryCount + alertTotalCount;
   const suburbBySlug = Object.fromEntries(
     rooms
       .filter((room) => room.slug)
@@ -143,7 +144,32 @@ export default async function AdminPage({ searchParams }) {
       sender_phone: "",
     })),
   ];
-  const recentLeads = applyLeadFilters(allLeads, filters, suburbBySlug);
+  const tabCategory =
+    filters.tab === "contact"
+      ? "contact"
+      : filters.tab === "inquiries"
+        ? "listing"
+        : filters.tab === "alerts"
+          ? "alert"
+          : "all";
+  const listingCount = allLeads.filter(
+    (lead) => leadCategory(lead).key === "listing",
+  ).length;
+  const contactCount = allLeads.filter(
+    (lead) => leadCategory(lead).key === "contact",
+  ).length;
+  const alertCount = allLeads.filter(
+    (lead) => leadCategory(lead).key === "alert",
+  ).length;
+  const recentLeads = applyLeadFilters(
+    allLeads,
+    {
+      ...filters,
+      category:
+        tabCategory === "all" ? filters.category : tabCategory,
+    },
+    suburbBySlug,
+  );
   const overviewLeads = applyLeadFilters(
     allLeads,
     { category: "all", sort: "newest", q: "" },
@@ -167,9 +193,32 @@ export default async function AdminPage({ searchParams }) {
       inquirySeries={inquirySeries}
       suburbBySlug={suburbBySlug}
       filters={filters}
-      filtered={recentLeads.length !== allLeads.length}
+      filtered={
+        recentLeads.length !==
+        (tabCategory === "listing"
+          ? listingCount
+          : tabCategory === "contact"
+            ? contactCount
+            : tabCategory === "alert"
+              ? alertCount
+              : allLeads.length)
+      }
       allLeadsCount={allLeads.length}
+      listingCount={listingCount}
+      contactCount={contactCount}
+      alertCount={alertCount}
       outreach={outreach}
+      idsByTab={{
+        rooms: rooms.map((room) => room.id),
+        inquiries: inquiries
+          .filter((row) => row.source === "listing")
+          .map((row) => row.id),
+        contact: inquiries
+          .filter((row) => row.source === "contact")
+          .map((row) => row.id),
+        alerts: alerts.map((row) => row.id),
+        outreach: outreach.map((row) => row.id),
+      }}
     />
   );
 }

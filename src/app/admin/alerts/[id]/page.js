@@ -8,6 +8,7 @@ import {
   formatLeadDays,
   leadCategory,
 } from "@/app/admin/lead-utils";
+import MarkAdminItemSeen from "@/components/admin/MarkAdminItemSeen";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,12 @@ export default async function AdminAlertPage({ params }) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+      <MarkAdminItemSeen tab="alerts" id={alert.id} />
       <Link
-        href="/admin?tab=inquiries"
+        href="/admin?tab=alerts"
         className="text-sm font-semibold text-[#0f4c45] underline-offset-2 hover:underline"
       >
-        ← Back to admin
+        ← Back to suburb inquiries
       </Link>
 
       <header className="mt-6 mb-6">

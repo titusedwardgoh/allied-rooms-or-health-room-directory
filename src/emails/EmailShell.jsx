@@ -9,13 +9,13 @@ import {
 } from "@react-email/components";
 import { container, footer, hr, logo, main } from "@/emails/theme";
 
-export default function EmailShell({ preview, children }) {
+export default function EmailShell({ preview, children, containerStyle }) {
   return (
     <Html>
       <Head />
       <Preview>{preview}</Preview>
       <Body style={main}>
-        <Container style={container}>
+        <Container style={{ ...container, ...containerStyle }}>
           <Text style={logo}>AlliedRooms</Text>
           {children}
           <Hr style={hr} />

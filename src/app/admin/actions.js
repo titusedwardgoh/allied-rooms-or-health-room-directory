@@ -1,13 +1,23 @@
 "use server";
 
+import { randomUUID } from "crypto";
+import { readFile } from "fs/promises";
+import path from "path";
+import { createElement } from "react";
+import { render } from "@react-email/render";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { Resend } from "resend";
 import { requireAdmin } from "@/lib/adminAuth";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { revalidateRoomCache, revalidateRoomsCache } from "@/lib/db/rooms";
 import { isAdminUser } from "@/lib/isAdminUser";
+import { MAIL_FROM, SITE_URL } from "@/lib/site";
 import { createAuthClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { isEmail } from "@/lib/validate";
+import OutreachEmail from "@/emails/OutreachEmail";
+import { outreachLetter } from "@/emails/outreachCopy";
 
 export async function signInAdmin({ email, password }) {
   const cleanEmail = String(email || "").trim();
@@ -79,10 +89,29 @@ export async function toggleRoomPublished(roomId) {
   return { ok: true };
 }
 
+function titleCaseWords(value) {
+  return String(value || "")
+    .trim()
+    .split(/(\s+)/)
+    .map((part) => {
+      if (/^\s+$/.test(part)) return part;
+      return part
+        .split(/(-)/)
+        .map((chunk) => {
+          if (chunk === "-") return chunk;
+          const lower = chunk.toLocaleLowerCase("en-AU");
+          if (!lower) return lower;
+          return lower.charAt(0).toLocaleUpperCase("en-AU") + lower.slice(1);
+        })
+        .join("");
+    })
+    .join("");
+}
+
 function cleanOutreachFields(payload) {
-  const clinic_name = String(payload?.clinic_name || "").trim();
+  const clinic_name = titleCaseWords(payload?.clinic_name);
   const email = String(payload?.email || "").trim().toLowerCase();
-  const suburb = String(payload?.suburb || "").trim();
+  const suburb = titleCaseWords(payload?.suburb);
   if (!clinic_name) return { error: "Enter a clinic name." };
   if (!isEmail(email)) return { error: "Enter a valid email." };
   if (!suburb) return { error: "Enter a suburb." };
@@ -102,6 +131,7 @@ export async function createClinicOutreach(payload) {
     email: fields.email,
     suburb: fields.suburb,
     responded: false,
+    email_sent: false,
   });
 
   if (error) {
@@ -145,6 +175,120 @@ export async function updateClinicOutreach(payload) {
   return { ok: true };
 }
 
+const SCREENSHOT_PATH = path.join(
+  process.cwd(),
+  "public/emails/find-a-room.jpg",
+);
+
+function outreachFrom() {
+  const override = process.env.RESEND_OUTREACH_FROM?.trim();
+  if (override) return override;
+  const match = MAIL_FROM.match(/<([^>]+)>/);
+  const address = match?.[1] || MAIL_FROM;
+  return `Titus <${address}>`;
+}
+
+export async function sendOutreachEmail(payload) {
+  await requireAdmin();
+  const outreachId = String(payload?.id || "").trim();
+  if (!outreachId) return { ok: false, error: "Missing clinic." };
+
+  if (!process.env.RESEND_API_KEY) {
+    return { ok: false, error: "Email is not configured." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not send email." };
+
+  const { data: clinic, error } = await admin
+    .from("clinic_outreach")
+    .select("id, clinic_name, email, suburb")
+    .eq("id", outreachId)
+    .maybeSingle();
+
+  if (error) console.error("Send outreach:", error.message);
+  if (!clinic) return { ok: false, error: "Clinic not found." };
+
+  const fields = cleanOutreachFields({
+    clinic_name: payload?.clinic_name || clinic.clinic_name,
+    email: payload?.email || clinic.email,
+    suburb: payload?.suburb || clinic.suburb,
+  });
+  if (fields.error) return { ok: false, error: fields.error };
+
+  const letter = outreachLetter({
+    clinicName: fields.clinic_name,
+    suburb: fields.suburb,
+    siteUrl: SITE_URL,
+  });
+
+  let screenshot = null;
+  try {
+    screenshot = await readFile(SCREENSHOT_PATH);
+  } catch (readError) {
+    console.error("Outreach screenshot:", readError);
+  }
+  const hasScreenshot = Boolean(screenshot);
+
+  try {
+    const html = await render(
+      createElement(OutreachEmail, {
+        clinicName: fields.clinic_name,
+        suburb: fields.suburb,
+        siteUrl: SITE_URL,
+        hasScreenshot,
+      }),
+    );
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error: sendError } = await resend.emails.send({
+      from: outreachFrom(),
+      to: [fields.email],
+      bcc: fields.email === CONTACT_EMAIL ? undefined : [CONTACT_EMAIL],
+      replyTo: CONTACT_EMAIL,
+      subject: `Quick question re: idle room days at ${letter.name}`,
+      text: letter.text,
+      html,
+      attachments: hasScreenshot
+        ? [
+            {
+              filename: "preview.jpg",
+              content: screenshot,
+              contentType: "image/jpeg",
+              contentId: "screenshot",
+            },
+          ]
+        : [],
+      headers: {
+        "X-Entity-Ref-ID": randomUUID(),
+      },
+    });
+
+    if (sendError) {
+      console.error("Resend outreach email:", sendError);
+      return { ok: false, error: "Couldn't send right now. Please try again." };
+    }
+  } catch (sendError) {
+    console.error("Resend outreach email:", sendError);
+    return { ok: false, error: "Couldn't send right now. Please try again." };
+  }
+
+  const { error: markError } = await admin
+    .from("clinic_outreach")
+    .update({
+      email_sent: true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", outreachId);
+
+  if (markError) {
+    console.error("Mark outreach emailed:", markError.message);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/outreach/${outreachId}`);
+  return { ok: true, to: fields.email };
+}
+
 export async function deleteClinicOutreach(id) {
   await requireAdmin();
   const outreachId = String(id || "").trim();
@@ -164,7 +308,8 @@ export async function deleteClinicOutreach(id) {
   }
 
   revalidatePath("/admin");
-  redirect("/admin?tab=outreach");
+  revalidatePath(`/admin/outreach/${outreachId}`);
+  return { ok: true };
 }
 
 export async function signOutAdmin() {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { signOutAdmin } from "@/app/admin/actions";
 import {
@@ -12,10 +12,18 @@ import {
   leadTargetLabel,
 } from "@/app/admin/lead-utils";
 import AdminInquiryFilters from "@/components/admin/AdminInquiryFilters";
+import AdminNewBadge from "@/components/admin/AdminNewBadge";
 import AdminOutreachView from "@/components/admin/AdminOutreachView";
 import AdminPublishToggle from "@/components/admin/AdminPublishToggle";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTimeChart from "@/components/admin/AdminTimeChart";
+import {
+  countUnseen,
+  isItemUnseen,
+  isLeadUnseen,
+  leadSeenTab,
+  useAdminSeen,
+} from "@/components/admin/useAdminSeen";
 import { FadeIn } from "@/components/FadeIn";
 import { formatAUDFromCents, listingTitle } from "@/lib/format";
 import { displaySuburbName } from "@/lib/locations";
@@ -26,8 +34,16 @@ const TAB_COPY = {
     subtitle: "Platform snapshot, latest clinician leads, and listing coverage.",
   },
   inquiries: {
-    title: "Inquiries",
-    subtitle: "Listing inquiries, contact messages, and suburb alerts.",
+    title: "Clinician inquiries",
+    subtitle: "Messages sent from a room listing.",
+  },
+  contact: {
+    title: "Contact page",
+    subtitle: "Messages sent from the contact form.",
+  },
+  alerts: {
+    title: "Suburb inquiries",
+    subtitle: "Sign-ups to be notified when a room is listed in a suburb.",
   },
   rooms: {
     title: "Rooms",
@@ -52,11 +68,26 @@ export default function AdminDashboardShell({
   filters,
   filtered,
   allLeadsCount,
+  listingCount = 0,
+  contactCount = 0,
+  alertCount = 0,
   outreach = [],
+  idsByTab = {},
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const tab = filters.tab || "overview";
   const copy = TAB_COPY[tab] || TAB_COPY.overview;
+  const { seen, ready, markSeen } = useAdminSeen();
+  const unseenCounts = useMemo(() => {
+    if (!ready) return {};
+    return {
+      rooms: countUnseen(idsByTab.rooms, seen.rooms),
+      inquiries: countUnseen(idsByTab.inquiries, seen.inquiries),
+      contact: countUnseen(idsByTab.contact, seen.contact),
+      alerts: countUnseen(idsByTab.alerts, seen.alerts),
+      outreach: countUnseen(idsByTab.outreach, seen.outreach),
+    };
+  }, [idsByTab, ready, seen]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -108,9 +139,11 @@ export default function AdminDashboardShell({
           tab={tab}
           filters={filters}
           userEmail={userEmail}
-          inquiryCount={allLeadsCount}
-          roomCount={rooms.length}
-          outreachCount={outreach.length}
+          inquiryCount={unseenCounts.inquiries}
+          contactCount={unseenCounts.contact}
+          alertCount={unseenCounts.alerts}
+          roomCount={unseenCounts.rooms}
+          outreachCount={unseenCounts.outreach}
           onNavigate={() => setDrawerOpen(false)}
         />
       </aside>
@@ -121,9 +154,11 @@ export default function AdminDashboardShell({
             tab={tab}
             filters={filters}
             userEmail={userEmail}
-            inquiryCount={allLeadsCount}
-            roomCount={rooms.length}
-            outreachCount={outreach.length}
+            inquiryCount={unseenCounts.inquiries}
+            contactCount={unseenCounts.contact}
+            alertCount={unseenCounts.alerts}
+            roomCount={unseenCounts.rooms}
+            outreachCount={unseenCounts.outreach}
           />
         </div>
       </aside>
@@ -172,6 +207,8 @@ export default function AdminDashboardShell({
                 suburbBySlug={suburbBySlug}
                 filters={filters}
                 allLeadsCount={allLeadsCount}
+                seen={seen}
+                markSeen={markSeen}
               />
             ) : null}
             {tab === "inquiries" ? (
@@ -180,12 +217,48 @@ export default function AdminDashboardShell({
                 suburbBySlug={suburbBySlug}
                 filters={filters}
                 filtered={filtered}
-                allLeadsCount={allLeadsCount}
+                totalCount={listingCount}
+                nameLabel="Clinician"
+                emptyLabel="No clinician inquiries yet."
+                seen={seen}
+                markSeen={markSeen}
               />
             ) : null}
-            {tab === "rooms" ? <RoomsView rooms={rooms} /> : null}
+            {tab === "contact" ? (
+              <InquiriesView
+                recentLeads={recentLeads}
+                suburbBySlug={suburbBySlug}
+                filters={filters}
+                filtered={filtered}
+                totalCount={contactCount}
+                nameLabel="Name"
+                emptyLabel="No contact page inquiries yet."
+                seen={seen}
+                markSeen={markSeen}
+              />
+            ) : null}
+            {tab === "alerts" ? (
+              <InquiriesView
+                recentLeads={recentLeads}
+                suburbBySlug={suburbBySlug}
+                filters={filters}
+                filtered={filtered}
+                totalCount={alertCount}
+                nameLabel="Email"
+                emptyLabel="No suburb inquiries yet."
+                seen={seen}
+                markSeen={markSeen}
+              />
+            ) : null}
+            {tab === "rooms" ? (
+              <RoomsView rooms={rooms} seen={seen} markSeen={markSeen} />
+            ) : null}
             {tab === "outreach" ? (
-              <AdminOutreachView clinics={outreach} />
+              <AdminOutreachView
+                clinics={outreach}
+                seen={seen}
+                markSeen={markSeen}
+              />
             ) : null}
           </FadeIn>
         </div>
@@ -203,6 +276,8 @@ function OverviewView({
   suburbBySlug,
   filters,
   allLeadsCount,
+  seen = {},
+  markSeen,
 }) {
   const [chartRange, setChartRange] = useState("monthly");
   const daily = chartRange === "daily";
@@ -330,6 +405,8 @@ function OverviewView({
           suburbBySlug={suburbBySlug}
           filters={filters}
           compact
+          isRowNew={(lead) => isLeadUnseen(lead, seen)}
+          onOpen={(lead) => markSeen?.(leadSeenTab(lead), lead.id)}
         />
       </section>
     </div>
@@ -341,17 +418,31 @@ function InquiriesView({
   suburbBySlug,
   filters,
   filtered,
-  allLeadsCount,
+  totalCount,
+  nameLabel,
+  emptyLabel,
+  seen,
+  markSeen,
 }) {
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-stone-900">
-        Clinician inquiries
+        {filters.tab === "contact"
+          ? "Contact page"
+          : filters.tab === "alerts"
+            ? "Suburb inquiries"
+            : "Clinician inquiries"}
       </h2>
       <p className="mt-1 text-sm text-stone-500">
         {filtered
-          ? `Showing ${recentLeads.length} of ${allLeadsCount} inquiries`
-          : `${allLeadsCount} listing inquiries, contact messages, and suburb alerts`}
+          ? `Showing ${recentLeads.length} of ${totalCount}`
+          : `${totalCount} ${
+              filters.tab === "contact"
+                ? "contact form messages"
+                : filters.tab === "alerts"
+                  ? "suburb alert sign-ups"
+                  : "listing inquiries"
+            }`}
       </p>
       <div className="mt-4">
         <AdminInquiryFilters filters={filters} />
@@ -360,49 +451,262 @@ function InquiriesView({
         leads={recentLeads}
         suburbBySlug={suburbBySlug}
         filters={filters}
+        nameLabel={nameLabel}
+        hideCategory
         emptyLabel={
-          filtered ? "No inquiries match these filters." : "No inquiries yet."
+          filtered ? "No inquiries match these filters." : emptyLabel
         }
+        isRowNew={(lead) => isLeadUnseen(lead, seen)}
+        onOpen={(lead) => markSeen?.(leadSeenTab(lead), lead.id)}
       />
     </section>
   );
 }
 
-function RoomsView({ rooms }) {
+function formatAddedMonthYear(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const month = date.toLocaleDateString("en-AU", { month: "short" });
+  const year = String(date.getFullYear()).slice(-2);
+  return `${month} ${year}`;
+}
+
+const ROOM_STATUS_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "active", label: "Active" },
+  { id: "draft", label: "Draft" },
+];
+
+const ROOM_SORTS = [
+  { id: "newest", label: "Newest first" },
+  { id: "oldest", label: "Oldest first" },
+  { id: "title", label: "Title A–Z" },
+  { id: "title-desc", label: "Title Z–A" },
+  { id: "suburb", label: "Suburb A–Z" },
+  { id: "rate-desc", label: "Rate high–low" },
+  { id: "rate", label: "Rate low–high" },
+];
+
+const ROOM_SEARCH_CLASS =
+  "w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2 text-sm font-medium text-stone-900 placeholder-stone-400 outline-none transition focus:border-teal-800 focus:bg-white focus:ring-2 focus:ring-teal-900/10 sm:w-64";
+
+const ROOM_SELECT_CLASS =
+  "cursor-pointer rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-medium text-stone-800 outline-none transition focus:border-teal-800 focus:bg-white focus:ring-2 focus:ring-teal-900/10";
+
+function roomStamp(room) {
+  return new Date(room.created_at).getTime() || 0;
+}
+
+function roomTitleKey(room) {
+  return String(listingTitle(room.title) || room.slug || "").toLowerCase();
+}
+
+function RoomsView({ rooms, seen, markSeen }) {
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [sort, setSort] = useState("newest");
+
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    let next = rooms;
+
+    if (statusFilter === "active") {
+      next = next.filter((room) => room.is_published === true);
+    } else if (statusFilter === "draft") {
+      next = next.filter((room) => room.is_published !== true);
+    }
+
+    if (needle) {
+      next = next.filter((room) => {
+        const hay = [
+          listingTitle(room.title),
+          room.slug,
+          room.suburb,
+          displaySuburbName(room.suburb),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(needle);
+      });
+    }
+
+    const sorted = [...next];
+    sorted.sort((a, b) => {
+      if (sort === "oldest") return roomStamp(a) - roomStamp(b);
+      if (sort === "title" || sort === "title-desc") {
+        const cmp = roomTitleKey(a).localeCompare(roomTitleKey(b), "en-AU");
+        return sort === "title-desc" ? -cmp : cmp;
+      }
+      if (sort === "suburb") {
+        return String(displaySuburbName(a.suburb) || a.suburb || "").localeCompare(
+          String(displaySuburbName(b.suburb) || b.suburb || ""),
+          "en-AU",
+        );
+      }
+      if (sort === "rate" || sort === "rate-desc") {
+        const ar = a.price_per_day_cents || 0;
+        const br = b.price_per_day_cents || 0;
+        return sort === "rate-desc" ? br - ar : ar - br;
+      }
+      return roomStamp(b) - roomStamp(a);
+    });
+    return sorted;
+  }, [rooms, query, statusFilter, sort]);
+
+  const filtered = rows.length !== rooms.length;
+  const nextDateSort = sort === "oldest" ? "newest" : "oldest";
+  const nextTitleSort = sort === "title" ? "title-desc" : "title";
+  const nextSuburbSort = sort === "suburb" ? "newest" : "suburb";
+  const nextRateSort = sort === "rate-desc" ? "rate" : "rate-desc";
+
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-stone-900">Room inventory</h2>
       <p className="mt-1 text-sm text-stone-500">
-        {rooms.length} listing{rooms.length === 1 ? "" : "s"} in the directory.
+        {filtered
+          ? `Showing ${rows.length} of ${rooms.length} listings`
+          : `${rooms.length} listing${rooms.length === 1 ? "" : "s"} in the directory.`}
       </p>
+      <div className="mt-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {ROOM_STATUS_FILTERS.map((item) => {
+            const active = statusFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setStatusFilter(item.id)}
+                className={`inline-flex cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "border-teal-900 bg-teal-900 text-white"
+                    : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search title, suburb…"
+            className={ROOM_SEARCH_CLASS}
+            aria-label="Search rooms"
+          />
+          <label className="flex items-center gap-2 text-sm text-stone-600">
+            <span className="shrink-0">Sort</span>
+            <select
+              className={ROOM_SELECT_CLASS}
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              {ROOM_SORTS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
       <div className="mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead>
             <tr className="border-b border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-500">
-              <th className="py-2 pr-4 font-semibold">Room Title</th>
-              <th className="py-2 pr-4 font-semibold">Suburb</th>
-              <th className="py-2 pr-4 font-semibold">Day Rate</th>
+              <th className="py-2 pr-4 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSort(nextTitleSort)}
+                  className="cursor-pointer hover:text-stone-800"
+                >
+                  Room Title
+                  {sort === "title" ? " ↑" : sort === "title-desc" ? " ↓" : ""}
+                </button>
+              </th>
+              <th className="py-2 pr-4 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSort(nextDateSort)}
+                  className="cursor-pointer hover:text-stone-800"
+                >
+                  Date added
+                  {sort === "oldest" ? " ↑" : sort === "newest" ? " ↓" : ""}
+                </button>
+              </th>
+              <th className="py-2 pr-4 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSort(nextSuburbSort)}
+                  className="cursor-pointer hover:text-stone-800"
+                >
+                  Suburb
+                  {sort === "suburb" ? " ↑" : ""}
+                </button>
+              </th>
+              <th className="py-2 pr-4 font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSort(nextRateSort)}
+                  className="cursor-pointer hover:text-stone-800"
+                >
+                  Day Rate
+                  {sort === "rate" ? " ↑" : sort === "rate-desc" ? " ↓" : ""}
+                </button>
+              </th>
               <th className="py-2 pr-4 font-semibold">Status</th>
               <th className="py-2 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {rooms.length === 0 ? (
+            {rows.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-stone-500">
-                  No rooms in the database yet.
+                <td colSpan={6} className="py-8 text-center text-stone-500">
+                  {rooms.length === 0
+                    ? "No rooms in the database yet."
+                    : "No rooms match these filters."}
                 </td>
               </tr>
             ) : (
-              rooms.map((room) => {
+              rows.map((room) => {
                 const active = room.is_published === true;
+                const href = room.slug ? `/rooms/${room.slug}` : null;
                 return (
                   <tr
                     key={room.id}
-                    className="border-b border-stone-100 last:border-0"
+                    className={`border-b border-stone-100 last:border-0 ${
+                      href
+                        ? "relative cursor-pointer hover:bg-stone-50"
+                        : ""
+                    }`}
                   >
                     <td className="py-3 pr-4 font-medium text-stone-900">
-                      {listingTitle(room.title) || room.slug}
+                      {href ? (
+                        <Link
+                          href={href}
+                          onClick={() => markSeen?.("rooms", room.id)}
+                          className="inline-flex items-center gap-2 after:absolute after:inset-0"
+                        >
+                          {listingTitle(room.title) || room.slug}
+                          {isItemUnseen(seen, "rooms", room.id) ? (
+                            <AdminNewBadge />
+                          ) : null}
+                        </Link>
+                      ) : (
+                        <span className="inline-flex items-center gap-2">
+                          {listingTitle(room.title) || room.slug}
+                          {isItemUnseen(seen, "rooms", room.id) ? (
+                            <AdminNewBadge />
+                          ) : null}
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap py-3 pr-4 text-stone-700">
+                      {formatAddedMonthYear(room.created_at)}
                     </td>
                     <td className="py-3 pr-4 text-stone-700">
                       {displaySuburbName(room.suburb) || "—"}
@@ -423,19 +727,12 @@ function RoomsView({ rooms }) {
                         {active ? "Active" : "Draft"}
                       </span>
                     </td>
-                    <td className="py-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Link
-                          href={`/rooms/${room.slug}`}
-                          className="cursor-pointer text-sm font-semibold text-[#0f4c45] underline-offset-2 hover:underline"
-                        >
-                          View
-                        </Link>
-                        <AdminPublishToggle
-                          roomId={room.id}
-                          isPublished={active}
-                        />
-                      </div>
+                    <td className="relative z-10 py-3">
+                      <AdminPublishToggle
+                        roomId={room.id}
+                        isPublished={active}
+                        roomTitle={listingTitle(room.title) || room.slug}
+                      />
                     </td>
                   </tr>
                 );
@@ -453,10 +750,15 @@ function InquiriesTable({
   suburbBySlug,
   filters,
   compact = false,
+  hideCategory = false,
+  nameLabel = "Clinician Name",
   emptyLabel = "No inquiries yet.",
+  isRowNew,
+  onOpen,
 }) {
   const nextDateSort = filters.sort === "oldest" ? "newest" : "oldest";
   const nextNameSort = filters.sort === "name" ? "name-desc" : "name";
+  const sortTab = filters.tab || "inquiries";
 
   return (
     <div className={`${compact ? "mt-4" : "mt-4"} overflow-x-auto`}>
@@ -472,7 +774,7 @@ function InquiriesTable({
                 <Link
                   href={adminLeadsHref(filters, {
                     sort: nextDateSort,
-                    tab: "inquiries",
+                    tab: sortTab,
                   })}
                   scroll={false}
                   className="cursor-pointer hover:text-stone-800"
@@ -490,17 +792,17 @@ function InquiriesTable({
               className={`${compact ? "" : "w-[12rem]"} py-2 pr-4 font-semibold`}
             >
               {compact ? (
-                "Clinician"
+                nameLabel
               ) : (
                 <Link
                   href={adminLeadsHref(filters, {
                     sort: nextNameSort,
-                    tab: "inquiries",
+                    tab: sortTab,
                   })}
                   scroll={false}
                   className="cursor-pointer hover:text-stone-800"
                 >
-                  Clinician Name
+                  {nameLabel}
                   {filters.sort === "name"
                     ? " ↑"
                     : filters.sort === "name-desc"
@@ -509,11 +811,13 @@ function InquiriesTable({
                 </Link>
               )}
             </th>
-            <th
-              className={`${compact ? "" : "w-[10.5rem]"} py-2 pr-4 font-semibold`}
-            >
-              Category
-            </th>
+            {hideCategory ? null : (
+              <th
+                className={`${compact ? "" : "w-[10.5rem]"} py-2 pr-4 font-semibold`}
+              >
+                Category
+              </th>
+            )}
             <th className="py-2 pr-4 font-semibold">Target Suburb / Room</th>
             {compact ? null : (
               <th className="w-[16rem] py-2 font-semibold">
@@ -526,7 +830,9 @@ function InquiriesTable({
           {leads.length === 0 ? (
             <tr>
               <td
-                colSpan={compact ? 4 : 5}
+                colSpan={
+                  compact ? (hideCategory ? 3 : 4) : hideCategory ? 4 : 5
+                }
                 className="py-8 text-center text-stone-500"
               >
                 {emptyLabel}
@@ -537,26 +843,40 @@ function InquiriesTable({
               const href = leadHref(lead);
               const category = leadCategory(lead);
               const target = leadTargetLabel(lead, suburbBySlug);
+              const unseen = isRowNew?.(lead);
               return (
                 <tr
                   key={`${lead.kind}-${lead.id}`}
                   className="relative cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
                 >
                   <td className="whitespace-nowrap py-3 pr-4 text-stone-700">
-                    <Link href={href} className="after:absolute after:inset-0">
+                    <Link
+                      href={href}
+                      onClick={() => onOpen?.(lead)}
+                      className="after:absolute after:inset-0"
+                    >
                       {formatLeadDate(lead.created_at)}
                     </Link>
                   </td>
                   <td className="truncate whitespace-nowrap py-3 pr-4 font-medium text-stone-900">
-                    {lead.sender_name || "—"}
-                  </td>
-                  <td className="whitespace-nowrap py-3 pr-4">
-                    <span
-                      className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${category.className}`}
-                    >
-                      {category.label}
+                    <span className="inline-flex max-w-full items-center gap-2">
+                      <span className="truncate">
+                        {nameLabel === "Email"
+                          ? lead.sender_email || "—"
+                          : lead.sender_name || "—"}
+                      </span>
+                      {unseen ? <AdminNewBadge /> : null}
                     </span>
                   </td>
+                  {hideCategory ? null : (
+                    <td className="whitespace-nowrap py-3 pr-4">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${category.className}`}
+                      >
+                        {category.label}
+                      </span>
+                    </td>
+                  )}
                   <td
                     className={`${compact ? "" : "max-w-0"} truncate py-3 pr-4 text-stone-700`}
                     title={target}

@@ -94,7 +94,14 @@ export const LEAD_SORTS = [
 
 const CATEGORY_IDS = new Set(LEAD_CATEGORY_FILTERS.map((item) => item.id));
 const SORT_IDS = new Set(LEAD_SORTS.map((item) => item.id));
-export const ADMIN_TABS = ["overview", "inquiries", "rooms", "outreach"];
+export const ADMIN_TABS = [
+  "overview",
+  "inquiries",
+  "contact",
+  "alerts",
+  "rooms",
+  "outreach",
+];
 
 export function parseLeadFilters(searchParams) {
   const category = String(searchParams?.category || "all");

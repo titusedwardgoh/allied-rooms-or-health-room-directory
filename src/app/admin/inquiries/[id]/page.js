@@ -5,6 +5,7 @@ import { formatAUDFromCents, listingTitle } from "@/lib/format";
 import { displaySuburbName } from "@/lib/locations";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { formatLeadDate, leadCategory } from "@/app/admin/lead-utils";
+import MarkAdminItemSeen from "@/components/admin/MarkAdminItemSeen";
 
 export const dynamic = "force-dynamic";
 
@@ -54,11 +55,20 @@ export default async function AdminInquiryPage({ params }) {
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
+      <MarkAdminItemSeen
+        tab={inquiry.source === "listing" ? "inquiries" : "contact"}
+        id={inquiry.id}
+      />
       <Link
-        href="/admin?tab=inquiries"
+        href={
+          inquiry.source === "listing"
+            ? "/admin?tab=inquiries"
+            : "/admin?tab=contact"
+        }
         className="text-sm font-semibold text-[#0f4c45] underline-offset-2 hover:underline"
       >
-        ← Back to admin
+        ← Back to{" "}
+        {inquiry.source === "listing" ? "clinician inquiries" : "contact page"}
       </Link>
 
       <header className="mt-6 mb-6">

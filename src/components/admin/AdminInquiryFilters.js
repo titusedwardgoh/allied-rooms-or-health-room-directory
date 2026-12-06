@@ -1,13 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  adminLeadsHref,
-  LEAD_CATEGORY_FILTERS,
-  LEAD_SORTS,
-} from "@/app/admin/lead-utils";
+import { adminLeadsHref, LEAD_SORTS } from "@/app/admin/lead-utils";
 
 const SELECT_CLASS =
   "cursor-pointer rounded-xl border border-stone-200 bg-stone-50/50 px-3 py-2 text-sm font-medium text-stone-800 outline-none transition focus:border-teal-800 focus:bg-white focus:ring-2 focus:ring-teal-900/10";
@@ -18,6 +13,7 @@ const INPUT_CLASS =
 export default function AdminInquiryFilters({ filters }) {
   const router = useRouter();
   const [query, setQuery] = useState(filters.q);
+  const tab = filters.tab || "inquiries";
 
   useEffect(() => {
     setQuery(filters.q);
@@ -27,34 +23,15 @@ export default function AdminInquiryFilters({ filters }) {
     const trimmed = query.trim();
     if (trimmed === filters.q) return undefined;
     const timer = setTimeout(() => {
-      router.replace(adminLeadsHref(filters, { q: trimmed, tab: "inquiries" }), {
+      router.replace(adminLeadsHref(filters, { q: trimmed, tab }), {
         scroll: false,
       });
     }, 280);
     return () => clearTimeout(timer);
-  }, [query, filters.q, filters.category, filters.sort, router]);
+  }, [query, filters.q, filters.category, filters.sort, filters.tab, tab, router]);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {LEAD_CATEGORY_FILTERS.map((item) => {
-          const active = filters.category === item.id;
-          return (
-            <Link
-              key={item.id}
-              href={adminLeadsHref(filters, { category: item.id, tab: "inquiries" })}
-              scroll={false}
-              className={`inline-flex cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                active
-                  ? "border-teal-900 bg-teal-900 text-white"
-                  : "border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300 hover:bg-white"
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <input
           type="search"
@@ -73,7 +50,7 @@ export default function AdminInquiryFilters({ filters }) {
               router.replace(
                 adminLeadsHref(filters, {
                   sort: event.target.value,
-                  tab: "inquiries",
+                  tab,
                 }),
                 { scroll: false },
               )

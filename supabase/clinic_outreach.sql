@@ -9,6 +9,7 @@ create table if not exists public.clinic_outreach (
   email text not null,
   suburb text not null,
   responded boolean not null default false,
+  email_sent boolean not null default false,
   notes text,
   contacted_at date not null default current_date,
   created_at timestamptz not null default now(),

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { createClinicOutreach } from "@/app/admin/actions";
 import { formatLeadDate } from "@/app/admin/lead-utils";
+import AdminNewBadge from "@/components/admin/AdminNewBadge";
+import AdminOutreachDelete from "@/components/admin/AdminOutreachDelete";
+import { isItemUnseen } from "@/components/admin/useAdminSeen";
 
 const INPUT_CLASS =
   "mt-1.5 w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2.5 text-sm font-medium text-stone-900 placeholder-stone-400 outline-none transition focus:border-teal-800 focus:bg-white focus:ring-2 focus:ring-teal-900/10";
@@ -34,7 +37,7 @@ function contactedStamp(clinic) {
   return new Date(clinic.contacted_at || clinic.created_at).getTime() || 0;
 }
 
-export default function AdminOutreachView({ clinics }) {
+export default function AdminOutreachView({ clinics, seen, markSeen }) {
   const router = useRouter();
   const [clinicName, setClinicName] = useState("");
   const [email, setEmail] = useState("");
@@ -226,7 +229,7 @@ export default function AdminOutreachView({ clinics }) {
           <table className="w-full table-fixed text-left text-sm">
             <thead>
               <tr className="border-b border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-500">
-                <th className="w-[28%] py-2 pr-4 font-semibold">
+                <th className="w-[22%] py-2 pr-4 font-semibold">
                   <button
                     type="button"
                     onClick={() => setSort(nextNameSort)}
@@ -236,7 +239,7 @@ export default function AdminOutreachView({ clinics }) {
                     {sort === "name" ? " ↑" : sort === "name-desc" ? " ↓" : ""}
                   </button>
                 </th>
-                <th className="w-[18%] py-2 pr-4 font-semibold">
+                <th className="w-[14%] py-2 pr-4 font-semibold">
                   <button
                     type="button"
                     onClick={() => setSort(nextSuburbSort)}
@@ -250,9 +253,10 @@ export default function AdminOutreachView({ clinics }) {
                         : ""}
                   </button>
                 </th>
-                <th className="w-[28%] py-2 pr-4 font-semibold">Email</th>
-                <th className="w-[13%] py-2 pr-4 font-semibold">Responded</th>
-                <th className="w-[13%] py-2 font-semibold">
+                <th className="w-[20%] py-2 pr-4 font-semibold">Email</th>
+                <th className="w-[11%] py-2 pr-4 font-semibold">Email sent</th>
+                <th className="w-[11%] py-2 pr-4 font-semibold">Responded</th>
+                <th className="w-[11%] py-2 pr-4 font-semibold">
                   <button
                     type="button"
                     onClick={() => setSort(nextDateSort)}
@@ -262,12 +266,13 @@ export default function AdminOutreachView({ clinics }) {
                     {sort === "oldest" ? " ↑" : sort === "newest" ? " ↓" : ""}
                   </button>
                 </th>
+                <th className="w-[11%] py-2 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-stone-500">
+                  <td colSpan={7} className="py-8 text-center text-stone-500">
                     {clinics.length === 0
                       ? "No outreach logged yet."
                       : "No clinics match these filters."}
@@ -282,9 +287,13 @@ export default function AdminOutreachView({ clinics }) {
                     <td className="truncate py-3 pr-4 font-medium text-stone-900">
                       <Link
                         href={`/admin/outreach/${clinic.id}`}
-                        className="after:absolute after:inset-0"
+                        onClick={() => markSeen?.("outreach", clinic.id)}
+                        className="inline-flex max-w-full items-center gap-2 after:absolute after:inset-0"
                       >
-                        {clinic.clinic_name}
+                        <span className="truncate">{clinic.clinic_name}</span>
+                        {isItemUnseen(seen, "outreach", clinic.id) ? (
+                          <AdminNewBadge />
+                        ) : null}
                       </Link>
                     </td>
                     <td className="truncate py-3 pr-4 text-stone-700">
@@ -292,6 +301,17 @@ export default function AdminOutreachView({ clinics }) {
                     </td>
                     <td className="truncate py-3 pr-4 text-stone-700">
                       {clinic.email}
+                    </td>
+                    <td className="py-3 pr-4">
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                          clinic.email_sent
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
+                        }`}
+                      >
+                        {clinic.email_sent ? "Yes" : "No"}
+                      </span>
                     </td>
                     <td className="py-3 pr-4">
                       <span
@@ -304,8 +324,14 @@ export default function AdminOutreachView({ clinics }) {
                         {clinic.responded ? "Yes" : "No"}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap py-3 text-stone-700">
+                    <td className="whitespace-nowrap py-3 pr-4 text-stone-700">
                       {formatLeadDate(clinic.contacted_at || clinic.created_at)}
+                    </td>
+                    <td className="relative z-10 py-3">
+                      <AdminOutreachDelete
+                        clinicId={clinic.id}
+                        clinicName={clinic.clinic_name}
+                      />
                     </td>
                   </tr>
                 ))

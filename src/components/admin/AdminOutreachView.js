@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { createClinicOutreach } from "@/app/admin/actions";
+import {
+  createClinicOutreach,
+  deleteClinicOutreachMany,
+} from "@/app/admin/actions";
 import { formatLeadDate } from "@/app/admin/lead-utils";
+import AdminBulkBar, {
+  viewedBulkActions,
+} from "@/components/admin/AdminBulkBar";
+import AdminCheckbox from "@/components/admin/AdminCheckbox";
 import AdminNewBadge from "@/components/admin/AdminNewBadge";
 import AdminOutreachDelete from "@/components/admin/AdminOutreachDelete";
+import useAdminSelection from "@/components/admin/useAdminSelection";
 import { isItemUnseen } from "@/components/admin/useAdminSeen";
 
 const INPUT_CLASS =
@@ -37,7 +45,13 @@ function contactedStamp(clinic) {
   return new Date(clinic.contacted_at || clinic.created_at).getTime() || 0;
 }
 
-export default function AdminOutreachView({ clinics, seen, markSeen }) {
+export default function AdminOutreachView({
+  clinics,
+  seen,
+  markSeen,
+  markSeenMany,
+  markUnseenMany,
+}) {
   const router = useRouter();
   const [clinicName, setClinicName] = useState("");
   const [email, setEmail] = useState("");
@@ -110,6 +124,8 @@ export default function AdminOutreachView({ clinics, seen, markSeen }) {
     return sorted;
   }, [clinics, query, respondedFilter, sort]);
 
+  const selection = useAdminSelection(rows.map((clinic) => clinic.id));
+  const selectedCount = selection.selectedIds.length;
   const filtered = rows.length !== clinics.length;
   const nextDateSort = sort === "oldest" ? "newest" : "oldest";
   const nextNameSort = sort === "name" ? "name-desc" : "name";
@@ -225,10 +241,47 @@ export default function AdminOutreachView({ clinics, seen, markSeen }) {
             </label>
           </div>
         </div>
+        <AdminBulkBar
+          count={selectedCount}
+          onDone={() => {
+            selection.clear();
+            router.refresh();
+          }}
+          actions={[
+            ...viewedBulkActions(
+              "outreach",
+              selection.selectedIds,
+              markSeenMany,
+              markUnseenMany,
+            ),
+            {
+              id: "delete",
+              label: "Delete",
+              tone: "danger",
+              pendingLabel: "Deleting…",
+              confirmTitle: `Delete ${selectedCount} clinic${
+                selectedCount === 1 ? "" : "s"
+              }?`,
+              confirmBody:
+                "They will be removed from your outreach list. This cannot be undone.",
+              confirmLabel: "Delete",
+              onConfirm: () =>
+                deleteClinicOutreachMany(selection.selectedIds),
+            },
+          ]}
+        />
         <div className="mt-4 overflow-x-auto">
           <table className="w-full table-fixed text-left text-sm">
             <thead>
               <tr className="border-b border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-500">
+                <th className="w-10 py-2 pr-3 font-semibold">
+                  <AdminCheckbox
+                    checked={selection.allSelected}
+                    indeterminate={selection.someSelected}
+                    onChange={selection.toggleAll}
+                    label="Select all clinics"
+                  />
+                </th>
                 <th className="w-[22%] py-2 pr-4 font-semibold">
                   <button
                     type="button"
@@ -272,7 +325,7 @@ export default function AdminOutreachView({ clinics, seen, markSeen }) {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-stone-500">
+                  <td colSpan={8} className="py-8 text-center text-stone-500">
                     {clinics.length === 0
                       ? "No outreach logged yet."
                       : "No clinics match these filters."}
@@ -284,6 +337,13 @@ export default function AdminOutreachView({ clinics, seen, markSeen }) {
                     key={clinic.id}
                     className="relative cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
                   >
+                    <td className="relative z-10 py-3 pr-3">
+                      <AdminCheckbox
+                        checked={selection.isSelected(clinic.id)}
+                        onChange={() => selection.toggle(clinic.id)}
+                        label={`Select ${clinic.clinic_name}`}
+                      />
+                    </td>
                     <td className="truncate py-3 pr-4 font-medium text-stone-900">
                       <Link
                         href={`/admin/outreach/${clinic.id}`}

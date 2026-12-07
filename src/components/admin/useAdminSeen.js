@@ -77,17 +77,45 @@ export function countUnseen(ids, seenMap) {
   return ids.filter((id) => id && !seen[String(id)]).length;
 }
 
-export function markAdminItemSeen(tab, id) {
-  if (!id || !SEEN_TABS.includes(tab)) return null;
-  const key = String(id);
-  const stored = normalize(readSeen());
-  if (stored[tab][key]) return stored;
-  const next = {
-    ...stored,
-    [tab]: { ...stored[tab], [key]: true },
-  };
+const SEEN_EVENT = "alliedrooms-admin-seen";
+
+function persistSeen(next, changed) {
+  if (!changed) return next;
   writeSeen(next);
+  window.dispatchEvent(new Event(SEEN_EVENT));
   return next;
+}
+
+export function markAdminItemSeen(tab, id) {
+  return markAdminItemsSeen(tab, [id]);
+}
+
+export function markAdminItemsSeen(tab, ids) {
+  if (!SEEN_TABS.includes(tab)) return null;
+  const stored = normalize(readSeen());
+  const nextTab = { ...stored[tab] };
+  let changed = false;
+  for (const id of ids || []) {
+    const key = String(id || "").trim();
+    if (!key || nextTab[key]) continue;
+    nextTab[key] = true;
+    changed = true;
+  }
+  return persistSeen({ ...stored, [tab]: nextTab }, changed);
+}
+
+export function markAdminItemsUnseen(tab, ids) {
+  if (!SEEN_TABS.includes(tab)) return null;
+  const stored = normalize(readSeen());
+  const nextTab = { ...stored[tab] };
+  let changed = false;
+  for (const id of ids || []) {
+    const key = String(id || "").trim();
+    if (!key || !nextTab[key]) continue;
+    delete nextTab[key];
+    changed = true;
+  }
+  return persistSeen({ ...stored, [tab]: nextTab }, changed);
 }
 
 export function useAdminSeen() {
@@ -95,14 +123,29 @@ export function useAdminSeen() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setSeen(normalize(readSeen()));
-    setReady(true);
+    function sync() {
+      setSeen(normalize(readSeen()));
+      setReady(true);
+    }
+    sync();
+    window.addEventListener(SEEN_EVENT, sync);
+    return () => window.removeEventListener(SEEN_EVENT, sync);
   }, []);
 
   const markSeen = useCallback((tab, id) => {
-    const next = markAdminItemSeen(tab, id);
+    const next = markAdminItemsSeen(tab, [id]);
     if (next) setSeen(next);
   }, []);
 
-  return { seen, ready, markSeen };
+  const markSeenMany = useCallback((tab, ids) => {
+    const next = markAdminItemsSeen(tab, ids);
+    if (next) setSeen(next);
+  }, []);
+
+  const markUnseenMany = useCallback((tab, ids) => {
+    const next = markAdminItemsUnseen(tab, ids);
+    if (next) setSeen(next);
+  }, []);
+
+  return { seen, ready, markSeen, markSeenMany, markUnseenMany };
 }

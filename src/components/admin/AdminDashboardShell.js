@@ -1,9 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Menu, X } from "lucide-react";
-import { signOutAdmin } from "@/app/admin/actions";
+import {
+  deleteInquiries,
+  deleteRoomAlerts,
+  setRoomsPublished,
+  signOutAdmin,
+} from "@/app/admin/actions";
 import {
   adminLeadsHref,
   formatLeadDate,
@@ -11,9 +23,15 @@ import {
   leadHref,
   leadTargetLabel,
 } from "@/app/admin/lead-utils";
+import AdminBulkBar, {
+  viewedBulkActions,
+} from "@/components/admin/AdminBulkBar";
+import AdminCheckbox from "@/components/admin/AdminCheckbox";
 import AdminInquiryFilters from "@/components/admin/AdminInquiryFilters";
 import AdminNewBadge from "@/components/admin/AdminNewBadge";
+import useAdminSelection from "@/components/admin/useAdminSelection";
 import AdminOutreachView from "@/components/admin/AdminOutreachView";
+import AdminPanelFallback from "@/components/admin/AdminPanelFallback";
 import AdminPublishToggle from "@/components/admin/AdminPublishToggle";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminTimeChart from "@/components/admin/AdminTimeChart";
@@ -27,6 +45,16 @@ import {
 import { FadeIn } from "@/components/FadeIn";
 import { formatAUDFromCents, listingTitle } from "@/lib/format";
 import { displaySuburbName } from "@/lib/locations";
+
+const AdminIdsContext = createContext(null);
+
+export function AdminIdsSync({ idsByTab }) {
+  const setIds = useContext(AdminIdsContext);
+  useEffect(() => {
+    if (setIds && idsByTab) setIds(idsByTab);
+  }, [idsByTab, setIds]);
+  return null;
+}
 
 const TAB_COPY = {
   overview: {
@@ -57,27 +85,26 @@ const TAB_COPY = {
 
 export default function AdminDashboardShell({
   userEmail,
-  metrics,
-  rooms,
-  recentLeads,
-  overviewLeads,
-  topSuburbs,
-  roomSeries,
-  inquirySeries,
-  suburbBySlug,
   filters,
-  filtered,
-  allLeadsCount,
-  listingCount = 0,
-  contactCount = 0,
-  alertCount = 0,
-  outreach = [],
-  idsByTab = {},
+  children,
 }) {
+  return (
+    <AdminDashboardChrome userEmail={userEmail} filters={filters}>
+      {children}
+    </AdminDashboardChrome>
+  );
+}
+
+function AdminDashboardChrome({ userEmail, filters, children }) {
+  const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const tab = filters.tab || "overview";
+  const [pendingTab, setPendingTab] = useState(null);
+  const [idsByTab, setIdsByTab] = useState({});
+  const serverTab = filters.tab || "overview";
+  const tab = pendingTab || serverTab;
+  const showLoading = Boolean(pendingTab && pendingTab !== serverTab);
   const copy = TAB_COPY[tab] || TAB_COPY.overview;
-  const { seen, ready, markSeen } = useAdminSeen();
+  const { seen, ready } = useAdminSeen();
   const unseenCounts = useMemo(() => {
     if (!ready) return {};
     return {
@@ -90,8 +117,29 @@ export default function AdminDashboardShell({
   }, [idsByTab, ready, seen]);
 
   useEffect(() => {
+    if (pendingTab && serverTab === pendingTab) setPendingTab(null);
+  }, [serverTab, pendingTab]);
+
+  useEffect(() => {
     setDrawerOpen(false);
   }, [tab]);
+
+  function handleNavigate(id) {
+    setDrawerOpen(false);
+    if (id && id !== serverTab) setPendingTab(id);
+  }
+
+  useEffect(() => {
+    function refreshIfVisible() {
+      if (document.visibilityState === "visible") router.refresh();
+    }
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener("focus", refreshIfVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("focus", refreshIfVisible);
+    };
+  }, [router]);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -107,6 +155,7 @@ export default function AdminDashboardShell({
   }, [drawerOpen]);
 
   return (
+    <AdminIdsContext.Provider value={setIdsByTab}>
     <div className="flex min-h-[calc(100vh-4rem)] sm:min-h-[calc(100vh-4.8rem)]">
       {drawerOpen ? (
         <button
@@ -144,7 +193,7 @@ export default function AdminDashboardShell({
           alertCount={unseenCounts.alerts}
           roomCount={unseenCounts.rooms}
           outreachCount={unseenCounts.outreach}
-          onNavigate={() => setDrawerOpen(false)}
+          onNavigate={handleNavigate}
         />
       </aside>
 
@@ -159,6 +208,7 @@ export default function AdminDashboardShell({
             alertCount={unseenCounts.alerts}
             roomCount={unseenCounts.rooms}
             outreachCount={unseenCounts.outreach}
+            onNavigate={handleNavigate}
           />
         </div>
       </aside>
@@ -196,74 +246,117 @@ export default function AdminDashboardShell({
         </div>
 
         <div className="px-4 py-6 sm:px-6 lg:px-8">
-          <FadeIn key={tab} y={16} duration={0.45} className="min-w-0">
-            {tab === "overview" ? (
-              <OverviewView
-                metrics={metrics}
-                overviewLeads={overviewLeads}
-                topSuburbs={topSuburbs}
-                roomSeries={roomSeries}
-                inquirySeries={inquirySeries}
-                suburbBySlug={suburbBySlug}
-                filters={filters}
-                allLeadsCount={allLeadsCount}
-                seen={seen}
-                markSeen={markSeen}
-              />
-            ) : null}
-            {tab === "inquiries" ? (
-              <InquiriesView
-                recentLeads={recentLeads}
-                suburbBySlug={suburbBySlug}
-                filters={filters}
-                filtered={filtered}
-                totalCount={listingCount}
-                nameLabel="Clinician"
-                emptyLabel="No clinician inquiries yet."
-                seen={seen}
-                markSeen={markSeen}
-              />
-            ) : null}
-            {tab === "contact" ? (
-              <InquiriesView
-                recentLeads={recentLeads}
-                suburbBySlug={suburbBySlug}
-                filters={filters}
-                filtered={filtered}
-                totalCount={contactCount}
-                nameLabel="Name"
-                emptyLabel="No contact page inquiries yet."
-                seen={seen}
-                markSeen={markSeen}
-              />
-            ) : null}
-            {tab === "alerts" ? (
-              <InquiriesView
-                recentLeads={recentLeads}
-                suburbBySlug={suburbBySlug}
-                filters={filters}
-                filtered={filtered}
-                totalCount={alertCount}
-                nameLabel="Email"
-                emptyLabel="No suburb inquiries yet."
-                seen={seen}
-                markSeen={markSeen}
-              />
-            ) : null}
-            {tab === "rooms" ? (
-              <RoomsView rooms={rooms} seen={seen} markSeen={markSeen} />
-            ) : null}
-            {tab === "outreach" ? (
-              <AdminOutreachView
-                clinics={outreach}
-                seen={seen}
-                markSeen={markSeen}
-              />
-            ) : null}
-          </FadeIn>
+          {showLoading ? <AdminPanelFallback /> : null}
+          <div hidden={showLoading}>{children}</div>
         </div>
       </div>
     </div>
+    </AdminIdsContext.Provider>
+  );
+}
+
+export function AdminTabContent({
+  metrics,
+  rooms,
+  recentLeads,
+  overviewLeads,
+  topSuburbs,
+  roomSeries,
+  inquirySeries,
+  suburbBySlug,
+  filters,
+  filtered,
+  allLeadsCount,
+  listingCount = 0,
+  contactCount = 0,
+  alertCount = 0,
+  outreach = [],
+}) {
+  const tab = filters.tab || "overview";
+  const { seen, ready, markSeen, markSeenMany, markUnseenMany } =
+    useAdminSeen();
+  const displaySeen = ready ? seen : null;
+
+  return (
+    <FadeIn key={tab} y={16} duration={0.45} className="min-w-0">
+      {tab === "overview" ? (
+        <OverviewView
+          metrics={metrics}
+          overviewLeads={overviewLeads}
+          topSuburbs={topSuburbs}
+          roomSeries={roomSeries}
+          inquirySeries={inquirySeries}
+          suburbBySlug={suburbBySlug}
+          filters={filters}
+          allLeadsCount={allLeadsCount}
+          seen={displaySeen}
+          markSeen={markSeen}
+        />
+      ) : null}
+      {tab === "inquiries" ? (
+        <InquiriesView
+          recentLeads={recentLeads}
+          suburbBySlug={suburbBySlug}
+          filters={filters}
+          filtered={filtered}
+          totalCount={listingCount}
+          nameLabel="Clinician"
+          emptyLabel="No clinician inquiries yet."
+          seen={displaySeen}
+          markSeen={markSeen}
+          markSeenMany={markSeenMany}
+          markUnseenMany={markUnseenMany}
+        />
+      ) : null}
+      {tab === "contact" ? (
+        <InquiriesView
+          recentLeads={recentLeads}
+          suburbBySlug={suburbBySlug}
+          filters={filters}
+          filtered={filtered}
+          totalCount={contactCount}
+          nameLabel="Name"
+          emptyLabel="No contact page inquiries yet."
+          seen={displaySeen}
+          markSeen={markSeen}
+          markSeenMany={markSeenMany}
+          markUnseenMany={markUnseenMany}
+        />
+      ) : null}
+      {tab === "alerts" ? (
+        <InquiriesView
+          recentLeads={recentLeads}
+          suburbBySlug={suburbBySlug}
+          filters={filters}
+          filtered={filtered}
+          totalCount={alertCount}
+          nameLabel="Email"
+          emptyLabel="No suburb inquiries yet."
+          seen={displaySeen}
+          markSeen={markSeen}
+          markSeenMany={markSeenMany}
+          markUnseenMany={markUnseenMany}
+        />
+      ) : null}
+      {tab === "rooms" ? (
+        <RoomsView
+          rooms={rooms}
+          seen={displaySeen}
+          markSeen={markSeen}
+          markSeenMany={markSeenMany}
+          markUnseenMany={markUnseenMany}
+        />
+      ) : null}
+      {tab === "outreach" ? (
+        <AdminOutreachView
+          clinics={outreach}
+          seen={displaySeen}
+          markSeen={markSeen}
+          markSeenMany={markSeenMany}
+          markUnseenMany={markUnseenMany}
+        />
+      ) : null}
+    </FadeIn>
   );
 }
 
@@ -423,7 +516,25 @@ function InquiriesView({
   emptyLabel,
   seen,
   markSeen,
+  markSeenMany,
+  markUnseenMany,
 }) {
+  const router = useRouter();
+  const selection = useAdminSelection(recentLeads.map((lead) => lead.id));
+  const count = selection.selectedIds.length;
+  const label =
+    filters.tab === "contact"
+      ? count === 1
+        ? "contact message"
+        : "contact messages"
+      : filters.tab === "alerts"
+        ? count === 1
+          ? "suburb inquiry"
+          : "suburb inquiries"
+        : count === 1
+          ? "inquiry"
+          : "inquiries";
+
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
       <h2 className="text-lg font-semibold text-stone-900">
@@ -447,6 +558,38 @@ function InquiriesView({
       <div className="mt-4">
         <AdminInquiryFilters filters={filters} />
       </div>
+      <AdminBulkBar
+        count={count}
+        onDone={() => {
+          selection.clear();
+          router.refresh();
+        }}
+        actions={[
+          ...viewedBulkActions(
+            filters.tab === "alerts"
+              ? "alerts"
+              : filters.tab === "contact"
+                ? "contact"
+                : "inquiries",
+            selection.selectedIds,
+            markSeenMany,
+            markUnseenMany,
+          ),
+          {
+            id: "delete",
+            label: "Delete",
+            tone: "danger",
+            pendingLabel: "Deleting…",
+            confirmTitle: `Delete ${count} ${label}?`,
+            confirmBody: "This cannot be undone.",
+            confirmLabel: "Delete",
+            onConfirm: () =>
+              filters.tab === "alerts"
+                ? deleteRoomAlerts(selection.selectedIds)
+                : deleteInquiries(selection.selectedIds),
+          },
+        ]}
+      />
       <InquiriesTable
         leads={recentLeads}
         suburbBySlug={suburbBySlug}
@@ -458,6 +601,7 @@ function InquiriesView({
         }
         isRowNew={(lead) => isLeadUnseen(lead, seen)}
         onOpen={(lead) => markSeen?.(leadSeenTab(lead), lead.id)}
+        selection={selection}
       />
     </section>
   );
@@ -502,7 +646,8 @@ function roomTitleKey(room) {
   return String(listingTitle(room.title) || room.slug || "").toLowerCase();
 }
 
-function RoomsView({ rooms, seen, markSeen }) {
+function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sort, setSort] = useState("newest");
@@ -555,6 +700,11 @@ function RoomsView({ rooms, seen, markSeen }) {
     return sorted;
   }, [rooms, query, statusFilter, sort]);
 
+  const selection = useAdminSelection(rows.map((room) => room.id));
+  const selectedRooms = rows.filter((room) => selection.isSelected(room.id));
+  const selectedCount = selection.selectedIds.length;
+  const canPublish = selectedRooms.some((room) => room.is_published !== true);
+  const canUnpublish = selectedRooms.some((room) => room.is_published === true);
   const filtered = rows.length !== rooms.length;
   const nextDateSort = sort === "oldest" ? "newest" : "oldest";
   const nextTitleSort = sort === "title" ? "title-desc" : "title";
@@ -614,10 +764,68 @@ function RoomsView({ rooms, seen, markSeen }) {
           </label>
         </div>
       </div>
+      <AdminBulkBar
+        count={selectedCount}
+        onDone={() => {
+          selection.clear();
+          router.refresh();
+        }}
+        actions={[
+          ...viewedBulkActions(
+            "rooms",
+            selection.selectedIds,
+            markSeenMany,
+            markUnseenMany,
+          ),
+          {
+            id: "publish",
+            label: "Publish",
+            pendingLabel: "Publishing…",
+            disabled: !canPublish,
+            onConfirm: () =>
+              setRoomsPublished(
+                selectedRooms
+                  .filter((room) => room.is_published !== true)
+                  .map((room) => room.id),
+                true,
+              ),
+          },
+          {
+            id: "unpublish",
+            label: "Unpublish",
+            tone: "danger",
+            pendingLabel: "Unpublishing…",
+            disabled: !canUnpublish,
+            confirmTitle: `Unpublish ${selectedRooms.filter((room) => room.is_published).length} listing${
+              selectedRooms.filter((room) => room.is_published).length === 1
+                ? ""
+                : "s"
+            }?`,
+            confirmBody:
+              "They will be removed from the public directory. Practitioners will no longer be able to find or inquire about them.",
+            confirmLabel: "Unpublish",
+            onConfirm: () =>
+              setRoomsPublished(
+                selectedRooms
+                  .filter((room) => room.is_published === true)
+                  .map((room) => room.id),
+                false,
+              ),
+          },
+        ]}
+      />
       <div className="mt-4 overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead>
             <tr className="border-b border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-500">
+              <th className="w-10 py-2 pr-3 font-semibold">
+                <AdminCheckbox
+                  checked={selection.allSelected}
+                  indeterminate={selection.someSelected}
+                  onChange={selection.toggleAll}
+                  label="Select all rooms"
+                />
+              </th>
               <th className="py-2 pr-4 font-semibold">
                 <button
                   type="button"
@@ -665,7 +873,7 @@ function RoomsView({ rooms, seen, markSeen }) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-8 text-center text-stone-500">
+                <td colSpan={7} className="py-8 text-center text-stone-500">
                   {rooms.length === 0
                     ? "No rooms in the database yet."
                     : "No rooms match these filters."}
@@ -684,6 +892,13 @@ function RoomsView({ rooms, seen, markSeen }) {
                         : ""
                     }`}
                   >
+                    <td className="relative z-10 py-3 pr-3">
+                      <AdminCheckbox
+                        checked={selection.isSelected(room.id)}
+                        onChange={() => selection.toggle(room.id)}
+                        label={`Select ${listingTitle(room.title) || room.slug}`}
+                      />
+                    </td>
                     <td className="py-3 pr-4 font-medium text-stone-900">
                       {href ? (
                         <Link
@@ -755,10 +970,15 @@ function InquiriesTable({
   emptyLabel = "No inquiries yet.",
   isRowNew,
   onOpen,
+  selection,
 }) {
   const nextDateSort = filters.sort === "oldest" ? "newest" : "oldest";
   const nextNameSort = filters.sort === "name" ? "name-desc" : "name";
   const sortTab = filters.tab || "inquiries";
+  const showSelect = Boolean(selection) && !compact;
+  const emptyCols =
+    (compact ? (hideCategory ? 3 : 4) : hideCategory ? 4 : 5) +
+    (showSelect ? 1 : 0);
 
   return (
     <div className={`${compact ? "mt-4" : "mt-4"} overflow-x-auto`}>
@@ -767,6 +987,16 @@ function InquiriesTable({
       >
         <thead>
           <tr className="border-b border-stone-200 text-xs font-semibold uppercase tracking-wider text-stone-500">
+            {showSelect ? (
+              <th className="w-10 py-2 pr-3 font-semibold">
+                <AdminCheckbox
+                  checked={selection.allSelected}
+                  indeterminate={selection.someSelected}
+                  onChange={selection.toggleAll}
+                  label="Select all"
+                />
+              </th>
+            ) : null}
             <th className={`${compact ? "" : "w-[7rem]"} py-2 pr-4 font-semibold`}>
               {compact ? (
                 "Date"
@@ -830,9 +1060,7 @@ function InquiriesTable({
           {leads.length === 0 ? (
             <tr>
               <td
-                colSpan={
-                  compact ? (hideCategory ? 3 : 4) : hideCategory ? 4 : 5
-                }
+                colSpan={emptyCols}
                 className="py-8 text-center text-stone-500"
               >
                 {emptyLabel}
@@ -849,6 +1077,19 @@ function InquiriesTable({
                   key={`${lead.kind}-${lead.id}`}
                   className="relative cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
                 >
+                  {showSelect ? (
+                    <td className="relative z-10 py-3 pr-3">
+                      <AdminCheckbox
+                        checked={selection.isSelected(lead.id)}
+                        onChange={() => selection.toggle(lead.id)}
+                        label={`Select ${
+                          nameLabel === "Email"
+                            ? lead.sender_email || "inquiry"
+                            : lead.sender_name || "inquiry"
+                        }`}
+                      />
+                    </td>
+                  ) : null}
                   <td className="whitespace-nowrap py-3 pr-4 text-stone-700">
                     <Link
                       href={href}

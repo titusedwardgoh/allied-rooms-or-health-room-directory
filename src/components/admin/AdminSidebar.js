@@ -58,7 +58,8 @@ export default function AdminSidebar({
             <Link
               key={item.id}
               href={adminLeadsHref(filters, { tab: item.id })}
-              onClick={onNavigate}
+              scroll={false}
+              onClick={() => onNavigate?.(item.id)}
               aria-current={active ? "page" : undefined}
               className={`${LINK_BASE} ${
                 active

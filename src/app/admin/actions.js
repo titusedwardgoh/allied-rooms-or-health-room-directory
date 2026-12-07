@@ -89,6 +89,114 @@ export async function toggleRoomPublished(roomId) {
   return { ok: true };
 }
 
+function cleanIds(ids) {
+  return [
+    ...new Set((Array.isArray(ids) ? ids : []).map((id) => String(id || "").trim())),
+  ]
+    .filter(Boolean)
+    .slice(0, 300);
+}
+
+export async function setRoomsPublished(ids, isPublished) {
+  await requireAdmin();
+  const roomIds = cleanIds(ids);
+  if (roomIds.length === 0) return { ok: false, error: "Select at least one room." };
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not update listings." };
+
+  const { data: rooms, error: readError } = await admin
+    .from("rooms")
+    .select("id, slug")
+    .in("id", roomIds);
+
+  if (readError) {
+    console.error("Admin bulk publish read:", readError.message);
+    return { ok: false, error: "Could not update listings." };
+  }
+
+  const { error } = await admin
+    .from("rooms")
+    .update({ is_published: Boolean(isPublished) })
+    .in("id", roomIds);
+
+  if (error) {
+    console.error("Admin bulk publish:", error.message);
+    return { ok: false, error: "Could not update listings." };
+  }
+
+  revalidateRoomsCache();
+  for (const room of rooms || []) {
+    if (room.slug) revalidateRoomCache(room.slug);
+  }
+  revalidatePath("/admin");
+  return { ok: true, count: roomIds.length };
+}
+
+export async function deleteInquiries(ids) {
+  await requireAdmin();
+  const inquiryIds = cleanIds(ids);
+  if (inquiryIds.length === 0) {
+    return { ok: false, error: "Select at least one inquiry." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not delete inquiries." };
+
+  const { error } = await admin.from("inquiries").delete().in("id", inquiryIds);
+  if (error) {
+    console.error("Admin bulk delete inquiries:", error.message);
+    return { ok: false, error: "Could not delete inquiries." };
+  }
+
+  revalidatePath("/admin");
+  return { ok: true, count: inquiryIds.length };
+}
+
+export async function deleteRoomAlerts(ids) {
+  await requireAdmin();
+  const alertIds = cleanIds(ids);
+  if (alertIds.length === 0) {
+    return { ok: false, error: "Select at least one suburb inquiry." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not delete suburb inquiries." };
+
+  const { error } = await admin.from("room_alerts").delete().in("id", alertIds);
+  if (error) {
+    console.error("Admin bulk delete alerts:", error.message);
+    return { ok: false, error: "Could not delete suburb inquiries." };
+  }
+
+  revalidatePath("/admin");
+  return { ok: true, count: alertIds.length };
+}
+
+export async function deleteClinicOutreachMany(ids) {
+  await requireAdmin();
+  const outreachIds = cleanIds(ids);
+  if (outreachIds.length === 0) {
+    return { ok: false, error: "Select at least one clinic." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not delete outreach." };
+
+  const { error } = await admin
+    .from("clinic_outreach")
+    .delete()
+    .in("id", outreachIds);
+
+  if (error) {
+    console.error("Admin bulk delete outreach:", error.message);
+    return { ok: false, error: "Could not delete outreach." };
+  }
+
+  revalidatePath("/admin");
+  return { ok: true, count: outreachIds.length };
+}
+
 function titleCaseWords(value) {
   return String(value || "")
     .trim()
@@ -312,8 +420,8 @@ export async function deleteClinicOutreach(id) {
   return { ok: true };
 }
 
-export async function signOutAdmin() {
+export async function signOutAdmin(reason) {
   const supabase = await createAuthClient();
   if (supabase) await supabase.auth.signOut();
-  redirect("/admin/login");
+  redirect(reason === "idle" ? "/admin/login?idle=1" : "/admin/login");
 }

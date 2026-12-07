@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { signInAdmin } from "@/app/admin/actions";
 
 const INPUT_CLASS =
@@ -38,6 +39,9 @@ export default function AdminLoginPage() {
         <p className="mt-2 text-sm text-stone-600">
           Sign in to the AlliedRooms operations dashboard.
         </p>
+        <Suspense fallback={null}>
+          <IdleNotice />
+        </Suspense>
 
         <label className="mt-6 block text-sm font-medium text-stone-700">
           Email
@@ -86,5 +90,15 @@ export default function AdminLoginPage() {
         </button>
       </form>
     </main>
+  );
+}
+
+function IdleNotice() {
+  const searchParams = useSearchParams();
+  if (searchParams.get("idle") !== "1") return null;
+  return (
+    <p className="mt-3 text-sm font-medium text-stone-700" role="status">
+      You were signed out after 30 minutes of inactivity.
+    </p>
   );
 }

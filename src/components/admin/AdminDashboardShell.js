@@ -628,6 +628,8 @@ const ROOM_SORTS = [
   { id: "title", label: "Title A–Z" },
   { id: "title-desc", label: "Title Z–A" },
   { id: "suburb", label: "Suburb A–Z" },
+  { id: "clinic", label: "Clinic A–Z" },
+  { id: "clinic-desc", label: "Clinic Z–A" },
   { id: "rate-desc", label: "Rate high–low" },
   { id: "rate", label: "Rate low–high" },
 ];
@@ -644,6 +646,11 @@ function roomStamp(room) {
 
 function roomTitleKey(room) {
   return String(listingTitle(room.title) || room.slug || "").toLowerCase();
+}
+
+function roomClinicName(room) {
+  const host = Array.isArray(room?.host) ? room.host[0] : room?.host;
+  return String(host?.practice_name || "").trim();
 }
 
 function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
@@ -666,6 +673,7 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
       next = next.filter((room) => {
         const hay = [
           listingTitle(room.title),
+          roomClinicName(room),
           room.slug,
           room.suburb,
           displaySuburbName(room.suburb),
@@ -683,6 +691,10 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
       if (sort === "title" || sort === "title-desc") {
         const cmp = roomTitleKey(a).localeCompare(roomTitleKey(b), "en-AU");
         return sort === "title-desc" ? -cmp : cmp;
+      }
+      if (sort === "clinic" || sort === "clinic-desc") {
+        const cmp = roomClinicName(a).localeCompare(roomClinicName(b), "en-AU");
+        return sort === "clinic-desc" ? -cmp : cmp;
       }
       if (sort === "suburb") {
         return String(displaySuburbName(a.suburb) || a.suburb || "").localeCompare(
@@ -708,6 +720,7 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
   const filtered = rows.length !== rooms.length;
   const nextDateSort = sort === "oldest" ? "newest" : "oldest";
   const nextTitleSort = sort === "title" ? "title-desc" : "title";
+  const nextClinicSort = sort === "clinic" ? "clinic-desc" : "clinic";
   const nextSuburbSort = sort === "suburb" ? "newest" : "suburb";
   const nextRateSort = sort === "rate-desc" ? "rate" : "rate-desc";
 
@@ -744,7 +757,7 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search title, suburb…"
+            placeholder="Search title, clinic, suburb…"
             className={ROOM_SEARCH_CLASS}
             aria-label="Search rooms"
           />
@@ -839,6 +852,16 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
               <th className="py-2 pr-4 font-semibold">
                 <button
                   type="button"
+                  onClick={() => setSort(nextClinicSort)}
+                  className="cursor-pointer hover:text-stone-800"
+                >
+                  Clinic
+                  {sort === "clinic" ? " ↑" : sort === "clinic-desc" ? " ↓" : ""}
+                </button>
+              </th>
+              <th className="py-2 pr-4 font-semibold">
+                <button
+                  type="button"
                   onClick={() => setSort(nextDateSort)}
                   className="cursor-pointer hover:text-stone-800"
                 >
@@ -873,7 +896,7 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-stone-500">
+                <td colSpan={8} className="py-8 text-center text-stone-500">
                   {rooms.length === 0
                     ? "No rooms in the database yet."
                     : "No rooms match these filters."}
@@ -919,6 +942,9 @@ function RoomsView({ rooms, seen, markSeen, markSeenMany, markUnseenMany }) {
                           ) : null}
                         </span>
                       )}
+                    </td>
+                    <td className="py-3 pr-4 text-stone-700">
+                      {roomClinicName(room) || "—"}
                     </td>
                     <td className="whitespace-nowrap py-3 pr-4 text-stone-700">
                       {formatAddedMonthYear(room.created_at)}

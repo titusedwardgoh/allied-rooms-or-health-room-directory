@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Camera, Inbox, Handshake } from "lucide-react";
+import { Camera, Check, Handshake, Inbox } from "lucide-react";
 import { FadeIn, FadeInOnView, Stagger, StaggerItem } from "@/components/FadeIn";
 import FaqAccordion from "@/components/FaqAccordion";
 
@@ -78,18 +78,24 @@ export default function HostLanding() {
         </FadeIn>
 
         <FadeIn delay={0.24}>
-          <Link
-            href={FORM_HREF}
-            className="mt-8 inline-flex items-center justify-center rounded-full bg-teal-900 px-5 py-2.5 text-sm font-semibold text-white transition-transform hover:bg-teal-950 active:scale-95"
-          >
-            List your space free
-          </Link>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <div className="mt-8 flex flex-col items-center justify-center gap-3.5 sm:flex-row">
+            <Link
+              href={FORM_HREF}
+              className="inline-flex items-center justify-center rounded-full bg-[#0f4c45] px-7 py-3 text-base font-semibold text-white transition hover:bg-[#0b3a35]"
+            >
+              List your space free
+            </Link>
+            <Link
+              href="/tools/sublease-revenue-calculator"
+              className="inline-flex items-center justify-center rounded-full border border-stone-300 bg-white px-7 py-3 text-base font-semibold text-stone-800 transition hover:border-stone-400 hover:bg-stone-50"
+            >
+              Estimate room income
+            </Link>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-stone-600">
             {PROOF.map((label) => (
-              <span
-                key={label}
-                className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600"
-              >
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <Check aria-hidden="true" className="size-4 text-[#0f4c45]" />
                 {label}
               </span>
             ))}

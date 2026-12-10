@@ -5,7 +5,7 @@ import { FadeIn, FadeInOnView, Stagger, StaggerItem } from "@/components/FadeIn"
 import FaqAccordion from "@/components/FaqAccordion";
 import LocationAlertCard from "@/components/LocationAlertCard";
 import RoomCard from "@/components/RoomCard";
-import { getPublishedRooms } from "@/lib/db/rooms";
+import { getPublishedRooms, ROOMS_CACHE_TAG } from "@/lib/db/rooms";
 import { formatAUDFromCents } from "@/lib/format";
 import {
   filterRoomsBySuburb,
@@ -26,7 +26,7 @@ const getCachedLocationRooms = unstable_cache(
       suburbName,
     ),
   ["location-hub-rooms"],
-  { revalidate: 60 },
+  { revalidate: 60, tags: [ROOMS_CACHE_TAG] },
 );
 
 export function generateStaticParams() {

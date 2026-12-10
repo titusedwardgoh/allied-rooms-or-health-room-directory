@@ -34,7 +34,7 @@ export default async function AdminPanel({ filters }) {
       admin
         .from("rooms")
         .select(
-          "id, title, slug, suburb, price_per_day_cents, is_published, created_at",
+          "id, title, slug, suburb, price_per_day_cents, is_published, created_at, host:profiles(practice_name)",
         )
         .order("created_at", { ascending: false }),
       admin.from("inquiries").select("*", { count: "exact", head: true }),

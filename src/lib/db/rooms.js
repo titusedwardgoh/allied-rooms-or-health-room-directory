@@ -27,6 +27,7 @@ async function queryRooms(run) {
 }
 
 export const ROOMS_CACHE_TAG = "rooms";
+export const ROOMS_CACHE_REVALIDATE_SECONDS = 60;
 
 function normalizeDays(days) {
   if (!days) return [];
@@ -118,8 +119,11 @@ export async function getPublishedRooms(filters = {}) {
 
 const getCachedPublishedRooms = unstable_cache(
   async () => fetchPublishedRooms(),
-  ["published-rooms"],
-  { tags: [ROOMS_CACHE_TAG] },
+  ["published-rooms", String(ROOMS_CACHE_REVALIDATE_SECONDS)],
+  {
+    revalidate: ROOMS_CACHE_REVALIDATE_SECONDS,
+    tags: [ROOMS_CACHE_TAG],
+  },
 );
 
 export async function getDirectoryRooms(filters = {}) {
@@ -173,8 +177,11 @@ export const getRoomBySlug = cache(async function getRoomBySlug(slug) {
 
   return unstable_cache(
     async () => fetchRoomBySlug(value),
-    ["room-by-slug", value],
-    { tags: [ROOMS_CACHE_TAG, roomCacheTag(value)] },
+    ["room-by-slug", value, String(ROOMS_CACHE_REVALIDATE_SECONDS)],
+    {
+      revalidate: ROOMS_CACHE_REVALIDATE_SECONDS,
+      tags: [ROOMS_CACHE_TAG, roomCacheTag(value)],
+    },
   )();
 });
 

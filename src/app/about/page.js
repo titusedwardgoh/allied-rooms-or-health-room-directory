@@ -6,6 +6,7 @@ export const metadata = {
   title: "About",
   description:
     "AlliedRooms connects Melbourne health practitioners with sessional consulting rooms — clear daily rates, flexible leases, direct host contact.",
+  alternates: { canonical: "/about" },
 };
 
 const PILLARS = [

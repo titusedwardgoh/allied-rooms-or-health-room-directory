@@ -13,6 +13,9 @@ export async function generateMetadata({ params }) {
   return {
     title: listingTitle(room.title),
     robots: room.is_published ? undefined : { index: false, follow: false },
+    alternates: {
+      canonical: `/rooms/${slug}`,
+    },
   };
 }
 

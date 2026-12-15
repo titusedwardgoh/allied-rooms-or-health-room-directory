@@ -8,6 +8,7 @@ export const metadata = {
   title: "Melbourne Location Hubs",
   description:
     "Browse sessional allied health consulting rooms by Melbourne suburb — Brunswick, Camberwell, Carlton, Fitzroy, Hawthorn, Richmond, South Melbourne, South Yarra, and Southbank.",
+  alternates: { canonical: "/locations" },
 };
 
 const SUBURBS = Object.keys(SUBURB_HUBS).sort((a, b) => a.localeCompare(b));

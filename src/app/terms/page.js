@@ -6,6 +6,7 @@ export const metadata = {
   title: "Terms of Service",
   description:
     "Terms of use for the AlliedRooms Melbourne clinical room directory.",
+  alternates: { canonical: "/terms" },
 };
 
 const SECTIONS = [

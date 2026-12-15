@@ -46,7 +46,7 @@ export async function generateMetadata({ params }) {
   return {
     title: hub.metaTitle,
     description: hub.metaDescription,
-    alternates: { canonical: `${SITE_URL}/locations/${hub.slug}` },
+    alternates: { canonical: `/locations/${hub.slug}` },
     openGraph: {
       title: `${hub.metaTitle} | AlliedRooms`,
       description: hub.metaDescription,

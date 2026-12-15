@@ -18,6 +18,7 @@ export const metadata = {
   title: "Frequently Asked Questions",
   description:
     "How AlliedRooms works for Melbourne practitioners hiring sessional rooms and clinics listing spare consulting space.",
+  alternates: { canonical: "/faq" },
 };
 
 const PRACTITIONERS = [

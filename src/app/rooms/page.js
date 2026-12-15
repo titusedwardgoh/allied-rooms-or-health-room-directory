@@ -46,10 +46,14 @@ export async function generateMetadata({ searchParams }) {
     return {
       title: `Sessional Consulting & Psychology Rooms for Rent in ${suburb}`,
       description: `Browse transparent daily rates for sessional allied health and therapy rooms in ${suburb}, VIC. Book directly with host practices.`,
+      alternates: { canonical: "/rooms" },
     };
   }
 
-  return MELBOURNE_META;
+  return {
+    ...MELBOURNE_META,
+    alternates: { canonical: "/rooms" },
+  };
 }
 
 function toDayArray(day) {

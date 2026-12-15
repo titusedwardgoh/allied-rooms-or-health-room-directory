@@ -15,6 +15,9 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
+  alternates: {
+    canonical: "./",
+  },
   title: {
     default: "AlliedRooms — Sessional allied health rooms",
     template: "%s | AlliedRooms",

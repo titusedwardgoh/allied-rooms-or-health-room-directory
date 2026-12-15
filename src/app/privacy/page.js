@@ -6,6 +6,7 @@ export const metadata = {
   title: "Privacy Policy",
   description:
     "How AlliedRooms collects, uses, and stores personal information under the Australian Privacy Principles.",
+  alternates: { canonical: "/privacy" },
 };
 
 const SECTIONS = [

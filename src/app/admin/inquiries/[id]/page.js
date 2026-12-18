@@ -5,6 +5,7 @@ import { formatAUDFromCents, listingTitle } from "@/lib/format";
 import { displaySuburbName } from "@/lib/locations";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { formatLeadDate, leadCategory } from "@/app/admin/lead-utils";
+import AdminInquiryFollowupForm from "@/components/admin/AdminInquiryFollowupForm";
 import MarkAdminItemSeen from "@/components/admin/MarkAdminItemSeen";
 
 export const dynamic = "force-dynamic";
@@ -37,11 +38,20 @@ export default async function AdminInquiryPage({ params }) {
 
   let room = null;
   if (inquiry.room_slug) {
-    const { data } = await admin
+    let { data, error: roomError } = await admin
       .from("rooms")
-      .select("title, slug, suburb, is_published, price_per_day_cents")
+      .select(
+        "title, slug, suburb, is_published, price_per_day_cents, host:profiles(practice_name)",
+      )
       .eq("slug", inquiry.room_slug)
       .maybeSingle();
+    if (roomError) {
+      ({ data } = await admin
+        .from("rooms")
+        .select("title, slug, suburb, is_published, price_per_day_cents")
+        .eq("slug", inquiry.room_slug)
+        .maybeSingle());
+    }
     room = data;
   }
 
@@ -50,6 +60,9 @@ export default async function AdminInquiryPage({ params }) {
     listingTitle(inquiry.room_title) ||
     listingTitle(room?.title) ||
     inquiry.room_slug;
+  const host = Array.isArray(room?.host) ? room.host[0] : room?.host;
+  const clinicName =
+    String(host?.practice_name || "").trim() || roomTitle || "";
   const suburb = displaySuburbName(room?.suburb || "");
   const status = inquiry.status || "pending";
 
@@ -176,6 +189,16 @@ export default async function AdminInquiryPage({ params }) {
           </Detail>
         </dl>
       </section>
+
+      {inquiry.source === "listing" ? (
+        <div className="mt-6">
+          <AdminInquiryFollowupForm
+            inquiry={inquiry}
+            clinicName={clinicName}
+            suburb={suburb}
+          />
+        </div>
+      ) : null}
     </main>
   );
 }

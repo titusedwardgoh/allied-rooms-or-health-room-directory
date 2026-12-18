@@ -15,7 +15,11 @@ import { isAdminUser } from "@/lib/isAdminUser";
 import { MAIL_FROM, SITE_URL } from "@/lib/site";
 import { createAuthClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase";
+import { listingTitle } from "@/lib/format";
+import { displaySuburbName } from "@/lib/locations";
 import { isEmail } from "@/lib/validate";
+import InquiryFollowupEmail from "@/emails/InquiryFollowupEmail";
+import { inquiryFollowupLetter } from "@/emails/inquiryFollowupCopy";
 import OutreachEmail from "@/emails/OutreachEmail";
 import { outreachLetter } from "@/emails/outreachCopy";
 
@@ -151,6 +155,165 @@ export async function deleteInquiries(ids) {
 
   revalidatePath("/admin");
   return { ok: true, count: inquiryIds.length };
+}
+
+function inquiriesFollowupSchemaError(error) {
+  const message = String(error?.message || "");
+  if (/email_sent|responded/.test(message)) {
+    return "Run supabase/inquiries-followup.sql in the Supabase SQL Editor, then try again.";
+  }
+  return null;
+}
+
+export async function updateInquiryFollowup(payload) {
+  await requireAdmin();
+  const id = String(payload?.id || "").trim();
+  if (!id) return { ok: false, error: "Missing inquiry." };
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not update inquiry." };
+
+  const { data: inquiry, error: readError } = await admin
+    .from("inquiries")
+    .select("id")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("Update inquiry follow-up:", readError.message);
+    const schemaError = inquiriesFollowupSchemaError(readError);
+    if (schemaError) return { ok: false, error: schemaError };
+  }
+  if (!inquiry) return { ok: false, error: "Inquiry not found." };
+
+  const { error } = await admin
+    .from("inquiries")
+    .update({
+      responded: Boolean(payload?.responded),
+    })
+    .eq("id", id);
+
+  if (error) {
+    console.error("Update inquiry follow-up:", error.message);
+    return {
+      ok: false,
+      error: inquiriesFollowupSchemaError(error) || "Could not update inquiry.",
+    };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/inquiries/${id}`);
+  return { ok: true };
+}
+
+export async function sendInquiryFollowupEmail(payload) {
+  await requireAdmin();
+  const inquiryId = String(payload?.id || "").trim();
+  if (!inquiryId) return { ok: false, error: "Missing inquiry." };
+
+  if (!process.env.RESEND_API_KEY) {
+    return { ok: false, error: "Email is not configured." };
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return { ok: false, error: "Could not send email." };
+
+  const { data: inquiry, error } = await admin
+    .from("inquiries")
+    .select(
+      "id, sender_name, sender_email, room_title, room_slug, source, email_sent",
+    )
+    .eq("id", inquiryId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Send inquiry follow-up:", error.message);
+    const schemaError = inquiriesFollowupSchemaError(error);
+    if (schemaError) return { ok: false, error: schemaError };
+  }
+  if (!inquiry) return { ok: false, error: "Inquiry not found." };
+  if (inquiry.source !== "listing") {
+    return { ok: false, error: "Follow-up emails are for clinician inquiries." };
+  }
+
+  const to = String(inquiry.sender_email || "").trim().toLowerCase();
+  if (!isEmail(to)) return { ok: false, error: "This inquiry has no valid email." };
+
+  let room = null;
+  if (inquiry.room_slug) {
+    let { data, error: roomError } = await admin
+      .from("rooms")
+      .select("title, suburb, host:profiles(practice_name)")
+      .eq("slug", inquiry.room_slug)
+      .maybeSingle();
+    if (roomError) {
+      ({ data } = await admin
+        .from("rooms")
+        .select("title, suburb")
+        .eq("slug", inquiry.room_slug)
+        .maybeSingle());
+    }
+    room = data;
+  }
+  const host = Array.isArray(room?.host) ? room.host[0] : room?.host;
+  const clinicName =
+    String(host?.practice_name || "").trim() ||
+    listingTitle(inquiry.room_title) ||
+    listingTitle(room?.title) ||
+    "";
+  const suburb = displaySuburbName(room?.suburb || "");
+
+  const letter = inquiryFollowupLetter({
+    senderName: inquiry.sender_name,
+    clinicName,
+    suburb,
+    siteUrl: SITE_URL,
+  });
+
+  try {
+    const html = await render(
+      createElement(InquiryFollowupEmail, {
+        senderName: inquiry.sender_name,
+        clinicName,
+        suburb,
+        siteUrl: SITE_URL,
+      }),
+    );
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { error: sendError } = await resend.emails.send({
+      from: outreachFrom(),
+      to: [to],
+      bcc: to === CONTACT_EMAIL ? undefined : [CONTACT_EMAIL],
+      replyTo: CONTACT_EMAIL,
+      subject: letter.subject,
+      text: letter.text,
+      html,
+      headers: {
+        "X-Entity-Ref-ID": randomUUID(),
+      },
+    });
+
+    if (sendError) {
+      console.error("Resend inquiry follow-up:", sendError);
+      return { ok: false, error: "Couldn't send right now. Please try again." };
+    }
+  } catch (sendError) {
+    console.error("Resend inquiry follow-up:", sendError);
+    return { ok: false, error: "Couldn't send right now. Please try again." };
+  }
+
+  const { error: markError } = await admin
+    .from("inquiries")
+    .update({ email_sent: true })
+    .eq("id", inquiryId);
+
+  if (markError) {
+    console.error("Mark inquiry emailed:", markError.message);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath(`/admin/inquiries/${inquiryId}`);
+  return { ok: true, to };
 }
 
 export async function deleteRoomAlerts(ids) {

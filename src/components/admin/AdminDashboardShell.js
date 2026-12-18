@@ -30,6 +30,7 @@ import AdminCheckbox from "@/components/admin/AdminCheckbox";
 import AdminInquiryFilters from "@/components/admin/AdminInquiryFilters";
 import AdminNewBadge from "@/components/admin/AdminNewBadge";
 import useAdminSelection from "@/components/admin/useAdminSelection";
+import AdminClinicianInquiriesView from "@/components/admin/AdminClinicianInquiriesView";
 import AdminOutreachView from "@/components/admin/AdminOutreachView";
 import AdminPanelFallback from "@/components/admin/AdminPanelFallback";
 import AdminPublishToggle from "@/components/admin/AdminPublishToggle";
@@ -294,14 +295,9 @@ export function AdminTabContent({
         />
       ) : null}
       {tab === "inquiries" ? (
-        <InquiriesView
-          recentLeads={recentLeads}
+        <AdminClinicianInquiriesView
+          inquiries={recentLeads}
           suburbBySlug={suburbBySlug}
-          filters={filters}
-          filtered={filtered}
-          totalCount={listingCount}
-          nameLabel="Clinician"
-          emptyLabel="No clinician inquiries yet."
           seen={displaySeen}
           markSeen={markSeen}
           markSeenMany={markSeenMany}

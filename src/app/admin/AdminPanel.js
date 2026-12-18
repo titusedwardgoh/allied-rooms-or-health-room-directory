@@ -41,7 +41,7 @@ export default async function AdminPanel({ filters }) {
       admin
         .from("inquiries")
         .select(
-          "id, created_at, sender_name, sender_email, sender_phone, topic, source, room_title, room_slug",
+          "id, created_at, sender_name, sender_email, sender_phone, topic, source, room_title, room_slug, email_sent, responded",
         )
         .order("created_at", { ascending: false })
         .limit(300),
@@ -74,6 +74,26 @@ export default async function AdminPanel({ filters }) {
     rooms = roomsRes.data || [];
     inquiryCount = inquiryCountRes.count || 0;
     inquiries = inquiriesRes.data || [];
+    if (
+      inquiriesRes.error &&
+      /email_sent|responded/.test(inquiriesRes.error.message)
+    ) {
+      const fallback = await admin
+        .from("inquiries")
+        .select(
+          "id, created_at, sender_name, sender_email, sender_phone, topic, source, room_title, room_slug",
+        )
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (fallback.error) {
+        console.error("Admin fetch:", fallback.error.message);
+      }
+      inquiries = (fallback.data || []).map((row) => ({
+        ...row,
+        email_sent: false,
+        responded: false,
+      }));
+    }
     alertTotalCount = alertCountRes.count || 0;
     alerts = alertsRes.data || [];
     outreach = outreachRes.data || [];

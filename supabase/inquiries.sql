@@ -31,3 +31,9 @@ create index if not exists inquiries_status_idx
   on public.inquiries (status);
 
 alter table public.inquiries enable row level security;
+
+alter table public.inquiries
+  add column if not exists email_sent boolean not null default false;
+
+alter table public.inquiries
+  add column if not exists responded boolean not null default false;

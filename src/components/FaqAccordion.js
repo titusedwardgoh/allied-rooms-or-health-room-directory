@@ -32,11 +32,13 @@ export default function FaqAccordion({ items }) {
                 />
               )}
             </button>
-            {isOpen ? (
-              <p className="pb-4 text-sm leading-relaxed text-stone-600">
-                {item.answer}
-              </p>
-            ) : null}
+            <p
+              className={`pb-4 text-sm leading-relaxed text-stone-600 ${
+                isOpen ? "" : "hidden"
+              }`}
+            >
+              {item.answer}
+            </p>
           </div>
         );
       })}

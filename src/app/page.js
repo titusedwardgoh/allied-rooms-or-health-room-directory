@@ -5,7 +5,32 @@ import RoomCard from "@/components/RoomCard";
 import MarkListingOrigin from "@/components/MarkListingOrigin";
 import SuburbBento from "@/components/SuburbBento";
 import { FadeIn, FadeInOnView, Stagger, StaggerItem } from "@/components/FadeIn";
+import { CONTACT_EMAIL } from "@/lib/contact";
 import { getFeaturedRooms, getSuburbStats } from "@/lib/db/rooms";
+import { SITE_URL } from "@/lib/site";
+
+function organizationJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "AlliedRooms",
+    url: SITE_URL,
+    logo: `${SITE_URL}/apple-icon.png`,
+    email: CONTACT_EMAIL,
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: "Melbourne",
+      addressRegion: "VIC",
+      addressCountry: "AU",
+    },
+    areaServed: {
+      "@type": "City",
+      name: "Melbourne",
+    },
+    description:
+      "Peer-to-peer directory of sessional allied health and consulting rooms for rent across Melbourne.",
+  };
+}
 
 async function HomeHubs() {
   const stats = await getSuburbStats();
@@ -31,6 +56,12 @@ async function HomeFeatured() {
 export default function Home() {
   return (
     <main className="min-h-screen bg-stone-50">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(organizationJsonLd()).replace(/</g, "\\u003c"),
+        }}
+      />
       <Suspense fallback={null}>
         <MarkListingOrigin from="home" />
       </Suspense>

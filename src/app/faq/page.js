@@ -2,6 +2,9 @@ import Link from "next/link";
 import { FadeIn, FadeInOnView, Stagger, StaggerItem } from "@/components/FadeIn";
 import FaqAccordion from "@/components/FaqAccordion";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { SITE_URL } from "@/lib/site";
+
+const DATE_MODIFIED_DAY = "2026-12-19";
 
 function MailLink() {
   return (
@@ -91,6 +94,8 @@ const HOSTS = [
         changes. Updates are typically processed within 24 hours.
       </>
     ),
+    schemaAnswer:
+      `Since AlliedRooms is currently in early access, listings are managed directly by our team to save you setup time. To update your pricing, available days, photos, or description, email ${CONTACT_EMAIL} (or reply to your listing confirmation email) with your listing link and requested changes. Updates are typically processed within 24 hours.`,
   },
   {
     question: "How do I remove or pause my listing if my room is filled?",
@@ -101,18 +106,54 @@ const HOSTS = [
         your room so you stop receiving practitioner inquiries.
       </>
     ),
+    schemaAnswer:
+      `If your consulting suite has been hired or is no longer available, email ${CONTACT_EMAIL} with your practice name or listing link. We will unpublish your room so you stop receiving practitioner inquiries.`,
   },
 ];
+
+function faqJsonLd() {
+  const items = [...PRACTITIONERS, ...HOSTS].map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: {
+      "@type": "Answer",
+      text:
+        item.schemaAnswer ||
+        (typeof item.answer === "string" ? item.answer : ""),
+    },
+  }));
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items,
+  };
+}
 
 export default function FaqPage() {
   return (
     <main className="min-h-screen bg-stone-50/60">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqJsonLd()).replace(/</g, "\\u003c"),
+        }}
+      />
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
           <FadeIn>
-            <span className="inline-block rounded-full bg-stone-200/60 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-stone-700">
-              FAQ
-            </span>
+            <div className="flex items-center justify-center gap-2">
+              <span className="inline-block rounded-full bg-stone-200/60 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-stone-700">
+                FAQ
+              </span>
+              <span className="text-xs text-stone-400">•</span>
+              <time
+                dateTime={DATE_MODIFIED_DAY}
+                className="text-xs font-medium text-stone-500"
+              >
+                Updated Dec 2026
+              </time>
+            </div>
           </FadeIn>
 
           <FadeIn delay={0.08}>
@@ -124,8 +165,9 @@ export default function FaqPage() {
 
           <FadeIn delay={0.16}>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
-              How the directory works if you are looking for a sessional room, or
-              listing unused clinic space in Melbourne.
+              AlliedRooms is a Melbourne directory for sessional, daily
+              consulting-room hire. Practitioners enquire with hosts directly;
+              clinics list unused days with no booking commission.
             </p>
           </FadeIn>
         </div>

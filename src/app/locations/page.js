@@ -30,8 +30,9 @@ export default function LocationsPage() {
           </FadeIn>
           <FadeIn delay={0.16}>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-lg">
-              Sessional consulting rooms across Melbourne, grouped by suburb so
-              you can compare day rates and reach hosts directly.
+              Sessional consulting rooms for allied health practitioners across
+              Melbourne, grouped by suburb so you can compare day rates and
+              enquire with host clinics directly.
             </p>
           </FadeIn>
         </div>

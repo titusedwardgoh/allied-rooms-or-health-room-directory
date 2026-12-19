@@ -1,4 +1,5 @@
 import { Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import SiteHeader from "@/components/SiteHeader";
 import Footer from "@/components/Footer";
 import { MotionProvider } from "@/components/FadeIn";
@@ -49,6 +50,17 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body className="min-h-screen bg-paper font-sans text-stone-900 antialiased">
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-5XW64JPQ"
+          strategy="afterInteractive"
+        />
+        <Script id="google-tag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
         <MotionProvider>
           <ListingFlowProvider>
             <SiteHeader />
